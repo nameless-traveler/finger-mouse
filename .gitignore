@@ -1,0 +1,9 @@
+.venv/
+__pycache__/
+.backup/
+# downloaded by download_model.sh
+hand_landmarker.task
+*.part
+# camera photos and one-time update scripts
+snapshot*.jpg
+apply_*.py

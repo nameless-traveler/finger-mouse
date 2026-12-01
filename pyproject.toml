@@ -1,0 +1,11 @@
+[project]
+name = "finger-mouse"
+version = "0.1.0"
+description = "Control the mouse with your fingers using a webcam"
+readme = "README.md"
+requires-python = ">=3.13,<3.14"
+dependencies = [
+    "mediapipe==1.2.3",  # also installs OpenCV (cv2)
+    "psutil",
+    "python-xlib",
+]
