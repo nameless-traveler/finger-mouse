@@ -36,6 +36,7 @@ jobs:
       - run: sh download_model.sh
       - run: uv run --locked ruff check .
       - run: xvfb-run -a uv run --locked pytest -v -rs
+        if: ${{ !cancelled() }}  # run tests even if the lint step fails
 
   newest-mediapipe:
     name: Newest MediaPipe (early warning)
