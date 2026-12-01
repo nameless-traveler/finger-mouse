@@ -7,3 +7,5 @@ hand_landmarker.task
 # camera photos and one-time update scripts
 snapshot*.jpg
 apply_*.py
+.pytest_cache/
+.ruff_cache/

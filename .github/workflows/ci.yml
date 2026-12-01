@@ -1,0 +1,57 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+  schedule:
+    - cron: "17 3 * * 1"  # every Monday
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  UV_PYTHON: /usr/bin/python3  # Debian's own Python, like the target laptop
+  UV_PYTHON_DOWNLOADS: never
+  REQUIRE_MODEL: "1"
+  FINGER_MOUSE_XTEST: "1"
+  SYSTEM_PACKAGES: >-
+    python3 git ca-certificates wget xvfb xauth libgl1 libegl1 libgles2
+    libglib2.0-0t64 libice6 libsm6 libx11-6 libxext6 libxcb1
+
+jobs:
+  test:
+    name: Locked versions on Debian 13
+    runs-on: ubuntu-latest
+    container: debian:trixie
+    timeout-minutes: 15
+    steps:
+      - name: Install system packages
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends $SYSTEM_PACKAGES
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.4.0
+      - run: uv sync --locked
+      - run: sh download_model.sh
+      - run: uv run --locked ruff check .
+      - run: xvfb-run -a uv run --locked pytest -v -rs
+
+  newest-mediapipe:
+    name: Newest MediaPipe (early warning)
+    if: github.event_name == 'schedule' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    container: debian:trixie
+    timeout-minutes: 15
+    steps:
+      - name: Install system packages
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends $SYSTEM_PACKAGES
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.4.0
+      - run: uv sync --locked
+      - run: uv pip install --python .venv/bin/python --upgrade mediapipe
+      - run: sh download_model.sh
+      # Not "uv run": that would put the locked version back
+      - run: xvfb-run -a .venv/bin/python -m pytest -v -rs

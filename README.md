@@ -39,3 +39,22 @@ Optional desktop popups for pause and resume need `libnotify-bin`.
 Camera images are processed on this computer and the app saves no video.
 MediaPipe sends performance and usage metrics to Google:
 https://pypi.org/project/mediapipe/
+
+## System packages
+
+On a fresh Debian 13 system, these may be needed:
+
+    sudo apt install wget libgl1 libegl1 libgles2 libglib2.0-0t64 libice6 libsm6 libxext6
+
+## Tests
+
+    uv run ruff check .
+    uv run pytest
+
+Local tests never move your real mouse. The real-pointer test runs only in CI.
+CI cannot test your camera or how well your hand is recognised, so also try
+changes by hand.
+
+## License
+
+MIT, see [LICENSE](LICENSE). Libraries and the hand model have their own licenses.
