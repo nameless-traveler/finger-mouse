@@ -150,3 +150,60 @@ def test_palm_resumes_after_pose_ends(monkeypatch, between):
     events = run_app(monkeypatch, [
         READY, HOLD_PALM, (1.0, between), HOLD_PALM, READY, QUICK, READY])
     assert count(events, 1) == 1
+
+
+THREE = hands.make_hand(up=("index", "middle", "ring"))
+LONG_PINCH = (fm.MAX_PINCH_TIME + 0.4, hands.PINCHED)
+PINCH_AND_MOVE = (0.8, hands.make_hand(pinched=True, dx=0.1))
+LEFT_DOWN, LEFT_UP = (X.ButtonPress, 1), (X.ButtonRelease, 1)
+
+
+def buttons(events):
+    """Button events only, in order."""
+    return [event[:2] for event in events if event[0] != X.MotionNotify]
+
+
+@pytest.mark.parametrize("seconds, clicks", [
+    (fm.RIGHT_HOLD / 2, 0), (fm.RIGHT_HOLD + 0.4, 1), (fm.RIGHT_HOLD * 5, 1),
+], ids=["too-short", "held", "held-long"])
+def test_three_fingers_right_click_once(monkeypatch, seconds, clicks):
+    events = run_app(monkeypatch, [READY, (seconds, THREE), READY])
+    assert buttons(events) == [(X.ButtonPress, 3), (X.ButtonRelease, 3)] * clicks
+
+
+def test_pinch_hold_and_move_drags_then_drops(monkeypatch):
+    opened = (0.8, hands.make_hand(dx=0.1))
+    events = run_app(monkeypatch, [READY, LONG_PINCH, PINCH_AND_MOVE, opened])
+    assert buttons(events) == [LEFT_DOWN, LEFT_UP]
+    sent = [event[:2] for event in events]
+    down, up = sent.index(LEFT_DOWN), sent.index(LEFT_UP)
+    aimed_x = positions(events[:down])[-1][0]
+    assert positions(events[down:up])[-1][0] < aimed_x  # camera view is mirrored
+
+
+def test_small_shake_during_long_pinch_does_not_drag(monkeypatch):
+    shake = fm.DRAG_START / 4 * (fm.RIGHT - fm.LEFT) / 1920
+    shaking = (0.8, hands.make_hand(pinched=True, dx=shake))
+    assert buttons(run_app(monkeypatch, [READY, LONG_PINCH, shaking, READY])) == []
+
+
+@pytest.mark.parametrize("interruption", [(1.5, None), HOLD_PALM],
+                         ids=["hand-lost", "paused"])
+def test_interrupted_drag_drops_straight_away(monkeypatch, capsys, interruption):
+    events = run_app(monkeypatch, [READY, LONG_PINCH, PINCH_AND_MOVE, interruption])
+    assert buttons(events) == [LEFT_DOWN, LEFT_UP]
+    output = capsys.readouterr().out
+    # Dropped during the run, not only by the cleanup at exit
+    assert output.index("Drop") < output.index("Camera stopped")
+
+
+def test_quitting_mid_drag_releases_the_button(monkeypatch):
+    events = run_app(monkeypatch, [READY, LONG_PINCH, PINCH_AND_MOVE])
+    assert buttons(events) == [LEFT_DOWN, LEFT_UP]
+
+
+def test_ok_sign_pinch_does_not_pause(monkeypatch):
+    ok_sign = hands.make_hand(up=tuple(hands.FINGERS), pinched=True)
+    events = run_app(monkeypatch, [
+        READY, (fm.PAUSE_HOLD + 0.5, ok_sign), READY, QUICK, READY])
+    assert buttons(events) == [LEFT_DOWN, LEFT_UP]

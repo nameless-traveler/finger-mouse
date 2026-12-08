@@ -1,6 +1,7 @@
-"""Finger mouse: pointer, click, scroll, pause/resume. Ctrl+C to quit."""
+"""Finger mouse: pointer, clicks, drag, scroll, pause. Ctrl+C to quit."""
 import math
 import shutil
+import signal
 import subprocess
 import time
 
@@ -20,7 +21,7 @@ FAST_DISTANCE = 200  # pixels; bigger moves get less smoothing
 
 # Pinch = thumb tip to index tip distance, divided by palm length
 FREEZE, PINCH, RELEASE = 0.55, 0.28, 0.42
-MAX_PINCH_TIME = 0.7  # a longer pinch is cancelled (no click)
+MAX_PINCH_TIME = 0.7  # held longer: no click, move your hand to drag
 DOUBLE_HOLD = 0.5  # keep pointer still after a click, for double-click
 
 
@@ -57,15 +58,19 @@ SCROLL_STEP = 0.044  # higher = less sensitive
 INVERT_SCROLL = False  # True reverses the direction
 
 
+def finger_reach(hand, width, height, tip):
+    """Fingertip distance from the wrist, compared with its middle joint."""
+    def from_wrist(i):
+        return math.hypot((hand[i].x - hand[0].x) * width,
+                          (hand[i].y - hand[0].y) * height)
+    return from_wrist(tip) / max(from_wrist(tip - 2), 1e-6)
+
+
 def two_fingers(hand, width, height):
     """Index and middle fingers straight, ring and little fingers folded."""
-    def reach(tip, joint):
-        def from_wrist(i):
-            return math.hypot((hand[i].x - hand[0].x) * width,
-                              (hand[i].y - hand[0].y) * height)
-        return from_wrist(tip) / max(from_wrist(joint), 1e-6)
-    return (reach(8, 6) > 1.15 and reach(12, 10) > 1.15
-            and reach(16, 14) < 1.05 and reach(20, 18) < 1.05)
+    index, middle, ring, little = (
+        finger_reach(hand, width, height, tip) for tip in (8, 12, 16, 20))
+    return index > 1.15 and middle > 1.15 and ring < 1.05 and little < 1.05
 
 
 class Scroll:
@@ -103,7 +108,8 @@ def open_palm(hand, width, height):
 
 
 class HoldToggle:
-    def __init__(self):
+    def __init__(self, hold=PAUSE_HOLD):
+        self.hold = hold
         self.reset()
 
     def reset(self):
@@ -117,7 +123,7 @@ class HoldToggle:
             return False
         if self.since is None:
             self.since = now
-        if not self.done and now - self.since >= PAUSE_HOLD:
+        if not self.done and now - self.since >= self.hold:
             self.done = True
             return True
         return False
@@ -129,6 +135,45 @@ def notify(message):
         subprocess.Popen(["notify-send", "-t", "1500",
                           "-h", "string:x-canonical-private-synchronous:fingermouse",
                           "Finger mouse", message])
+
+
+RIGHT_HOLD = 0.5  # seconds to hold three fingers up to right-click
+DRAG_START = 60  # screen pixels the hand must move before a drag begins
+DRAG_SPEED = 0.75  # drag speed compared with the pointer (lower = slower)
+
+
+def three_fingers(hand, width, height):
+    """Index, middle and ring fingers straight, little finger folded."""
+    index, middle, ring, little = (
+        finger_reach(hand, width, height, tip) for tip in (8, 12, 16, 20))
+    return index > 1.15 and middle > 1.15 and ring > 1.15 and little < 1.05
+
+
+def hand_point(hand, size):
+    """A knuckle's position in screen pixels. It barely moves when you pinch."""
+    return ((1 - hand[9].x) * size.width / (RIGHT - LEFT),
+            hand[9].y * size.height / (BOTTOM - TOP))
+
+
+class Drag:
+    """Follows the hand during a long pinch, once it has moved far enough."""
+
+    def __init__(self):
+        self.reset()
+
+    def reset(self):
+        self.origin = self.start = None
+        self.active = False  # True while the left button is held down
+
+    def update(self, point, position, size):
+        """Return where to drag the pointer, or None if not dragging yet."""
+        if self.origin is None:
+            self.origin, self.start = point, position
+        dx, dy = point[0] - self.origin[0], point[1] - self.origin[1]
+        if not self.active and math.hypot(dx, dy) < DRAG_START:
+            return None
+        return (min(max(self.start[0] + dx * DRAG_SPEED, 0), size.width - 1),
+                min(max(self.start[1] + dy * DRAG_SPEED, 0), size.height - 1))
 
 
 def to_screen(value, low, high, size):
@@ -166,6 +211,16 @@ def main():
     scroll = Scroll()
     toggle = HoldToggle()
     paused = False
+    right = HoldToggle(RIGHT_HOLD)
+    drag = Drag()
+
+    def drop():  # never leave the left button held down
+        if drag.active:
+            xtest.fake_input(screen, X.ButtonRelease, 1)
+            screen.sync()
+            print("Drop")
+        drag.reset()
+
     hold_until = 0.0
     peak_ram = 0
     print("Finger mouse is on. Hold an open palm to pause. Press Ctrl+C here to quit.")
@@ -189,6 +244,8 @@ def main():
                 peak_ram = max(peak_ram, proc.memory_info().rss)
                 if not result.hand_landmarks:
                     if now - last_seen > 0.3:
+                        drop()
+                        right.reset()
                         position = None
                         pinch.reset()
                         scroll.reset()
@@ -197,15 +254,32 @@ def main():
                 last_seen = now
                 hand = result.hand_landmarks[0]
                 ratio = pinch_ratio(hand, frame.shape[1], frame.shape[0])
-                palm = open_palm(hand, frame.shape[1], frame.shape[0])
+                palm = ratio > RELEASE and open_palm(
+                    hand, frame.shape[1], frame.shape[0])
                 if toggle.update(palm, now):
                     paused = not paused
                     position = None
                     notify("Paused" if paused else "Resumed")
                 if palm or paused:  # no pointer movement, clicks or scrolling
+                    drop()
+                    right.reset()
                     pinch.reset()
                     scroll.reset()
                     hold_until = now + 0.3
+                    continue
+                three = pinch.since is None and three_fingers(
+                    hand, frame.shape[1], frame.shape[0])
+                right_click = right.update(three, now)
+                if three:  # right-click pose: keep the pointer still
+                    pinch.reset()
+                    scroll.reset()
+                    hold_until = now + 0.3
+                    if right_click:
+                        xtest.fake_input(screen, X.ButtonPress, 3)
+                        xtest.fake_input(screen, X.ButtonRelease, 3)
+                        screen.sync()
+                        hold_until = now + DOUBLE_HOLD
+                        print("Right click")
                     continue
                 posing = pinch.since is None and two_fingers(
                     hand, frame.shape[1], frame.shape[0])
@@ -222,6 +296,23 @@ def main():
                     screen.sync()
                     continue
                 clicked = pinch.update(ratio, now)
+                if pinch.since is None and drag.origin is not None:  # pinch opened
+                    if drag.active:
+                        hold_until = now + DOUBLE_HOLD
+                    drop()
+                if (pinch.since is not None and position is not None
+                        and now - pinch.since > MAX_PINCH_TIME):  # long pinch
+                    target = drag.update(hand_point(hand, size), position, size)
+                    if target is not None:
+                        if not drag.active:
+                            xtest.fake_input(screen, X.ButtonPress, 1)
+                            drag.active = True
+                            print("Drag")
+                        position = smooth(position, target)
+                        xtest.fake_input(screen, X.MotionNotify,
+                                         x=round(position[0]), y=round(position[1]))
+                        screen.sync()
+                    continue
                 frozen = position is not None and (
                     ratio < FREEZE or pinch.since is not None or now < hold_until)
                 if clicked:
@@ -241,6 +332,7 @@ def main():
     except KeyboardInterrupt:
         pass
     finally:
+        drop()  # also covers quitting in the middle of a drag
         cap.release()
         screen.close()
         cpu = proc.cpu_percent() / psutil.cpu_count()
@@ -248,4 +340,7 @@ def main():
 
 
 if __name__ == "__main__":
+    # Closing the terminal or "kill" should also run the cleanup above
+    for stop_signal in (signal.SIGTERM, signal.SIGHUP):
+        signal.signal(stop_signal, signal.default_int_handler)
     main()

@@ -22,6 +22,12 @@ Run from the project folder. Press Ctrl+C to quit.
 | Quick thumb-index pinch | Left click (twice for double click) |
 | Index and middle fingers up, move hand | Scroll |
 | Open palm for 1 second | Pause or resume |
+| Three fingers up, little finger folded, for half a second | Right click |
+| Pinch, hold for 0.7 seconds, then move your hand | Drag (open to drop) |
+
+Holding a pinch without moving, then opening it, does nothing.
+If hand tracking is lost or you pause during a drag, the item is dropped
+where the pointer is.
 
 Settings such as `SCROLL_STEP` are at the top of `finger_mouse.py`.
 

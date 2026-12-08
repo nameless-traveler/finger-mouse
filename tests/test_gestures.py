@@ -1,4 +1,6 @@
 """Gesture rules. Values follow the settings, so tuning does not break tests."""
+from types import SimpleNamespace
+
 import hands
 import pytest
 
@@ -77,3 +79,45 @@ def test_hold_toggle_fires_once_per_hold():
     assert not toggle.update(False, hold * 4)
     assert not toggle.update(True, hold * 5)
     assert toggle.update(True, hold * 6 + 0.01)
+
+
+THREE_FINGERS = hands.make_hand(up=("index", "middle", "ring"))
+SCREEN = SimpleNamespace(width=1920, height=1080)
+
+
+@pytest.mark.parametrize("hand, three", [
+    (THREE_FINGERS, True),
+    (hands.POINTING, False),
+    (hands.TWO_FINGERS, False),
+    (hands.OPEN_PALM, False),
+    (hands.make_hand(up=tuple(hands.FINGERS), thumb_out=False), False),
+], ids=["three", "pointing", "two", "palm", "four-thumb-tucked"])
+def test_three_finger_pose(hand, three):
+    assert fm.three_fingers(hand, *SIZE) is three
+
+
+def test_three_fingers_is_not_scroll_or_pause():
+    assert not fm.two_fingers(THREE_FINGERS, *SIZE)
+    assert not fm.open_palm(THREE_FINGERS, *SIZE)
+
+
+def test_drag_waits_for_real_movement():
+    drag, aim = fm.Drag(), (500, 500)
+    assert drag.update((100, 100), aim, SCREEN) is None
+    assert drag.update((100 + fm.DRAG_START / 2, 100), aim, SCREEN) is None
+    move = fm.DRAG_START + 10
+    expected = (500 + move * fm.DRAG_SPEED, 500)
+    assert drag.update((100 + move, 100), aim, SCREEN) == pytest.approx(expected)
+
+
+def test_drag_stays_on_screen():
+    drag = fm.Drag()
+    drag.update((0, 0), (500, 500), SCREEN)
+    assert drag.update((-9000, 9000), (500, 500), SCREEN) == (0, 1079)
+
+
+def test_drag_speed_scales_both_directions(monkeypatch):
+    monkeypatch.setattr(fm, "DRAG_SPEED", 0.5)
+    drag = fm.Drag()
+    drag.update((100, 100), (500, 500), SCREEN)
+    assert drag.update((300, 200), (500, 500), SCREEN) == (600, 550)
