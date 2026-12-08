@@ -1,0 +1,103 @@
+# Handoff notes
+
+Written on 2026-12-08 when the work moved to a new assistant. Treat the code as the source of truth for numbers and behaviour. If this file disagrees with it, trust the code and fix this file.
+
+## The project
+
+The user wants to control the computer with their fingers using a webcam, as an extension of the mouse. It must work over any app or website on the screen, for example selecting or closing one of several Chrome windows. The wish list from the start: select, page up and down, double click, pinch zoom, and one or two more gestures. **The top priority is using as few resources as possible.**
+
+## Environment
+
+- Debian 13, XFCE on **X11**, Python 3.13, `uv` for libraries (no pip).
+- A modest laptop: 4 cores, 8 threads, about 8 GB RAM, no dedicated GPU, a 640x480 webcam.
+- The user tests by running the app on that laptop and pasting back what they saw. You usually cannot run the camera yourself.
+
+## Measured resource use
+
+Reported by the user at each step (printed when the app quits). CPU is the share of the whole processor.
+
+| Version | Average CPU | Peak RAM |
+|---|---|---|
+| Hand tracking only | 6.4% | 200 MB |
+| Pointer | 6.1% | 207 MB |
+| Plus click | 6.0% | 204 MB |
+| Plus scroll | 6.0% | 207 MB |
+| Plus pause (part of the run paused) | 5.0% | 205 MB |
+
+No numbers have been reported yet for right-click and drag. Keep new features near these numbers. Detection was only 1% in a dim room and became reliable with better light, so lighting matters more than any setting.
+
+## Status
+
+| Feature | Status |
+|---|---|
+| Pointer, left click, double click, scroll, pause and resume | On `main`, CI passing, tried by the user and "worked great" |
+| Licence, tests, CI, uv project, README | On `main` |
+| Right-click and drag | On `main` (commit "Add right-click and drag", 2026-12-08). Covered by the fake-camera tests. The user has not yet said how either felt with the final settings |
+| Drag speed `DRAG_SPEED` | 0.75, on `main`. The user found drag too sensitive and asked for a bit less, so this is a first attempt with no confirmation yet |
+
+On 2026-12-08 CI had passed for that commit on `main`, and the Monday run on 2026-12-07 (which also tries the newest MediaPipe) had passed too. Both were read from the GitHub Actions page.
+
+**First steps for you:** read the code, run lint and tests, then ask the user how right-click and drag felt and what their `Average CPU` and `Peak RAM` were.
+
+## How the app works
+
+`finger_mouse.py` is one file with small classes and one `main()` loop.
+
+- The camera is read every loop, but a frame is only decoded and analysed at `ACTIVE_FPS` (15). After `IDLE_AFTER` (2 s) without a hand, and while paused, it drops to `IDLE_FPS` (5). The camera stays on so a pause can be ended. There is no preview window.
+- MediaPipe Hand Landmarker (Tasks API, video mode, one hand) gives 21 points per hand. All gestures are simple rules on those points, not trained models.
+- **Pinch** is the thumb tip (point 4) to index tip (8) distance divided by the wrist (0) to middle knuckle (9) distance, so it works at any distance from the camera. `PINCH` and `RELEASE` form a gap (hysteresis) so it does not flicker. A pinch only counts after open fingers were seen first.
+- **Pointer** follows the index fingertip, mirrored left-right. Only the middle part of the camera view (`LEFT`, `RIGHT`, `TOP`, `BOTTOM`) maps to the whole screen, and it is smoothed more when moving slowly. It freezes while the fingers close in and for `DOUBLE_HOLD` after a click, because pinching moves the fingertip.
+- **Click:** a pinch released within `MAX_PINCH_TIME` clicks on release. Two quick pinches make a double click.
+- **Scroll:** index and middle fingers straight, ring and little folded, held for `SCROLL_DELAY`. Moving the hand up or down sends wheel steps of `SCROLL_STEP` of the camera view's height. Wheel buttons 4 and 5 are sent.
+- **Pause:** an open palm (four fingers straight, thumb away, not pinching) held `PAUSE_HOLD` toggles pause. The pose must end before it can toggle again.
+- **Right-click:** index, middle and ring fingers straight, little folded, held `RIGHT_HOLD`. It fires once per hold.
+- **Drag:** a pinch held longer than `MAX_PINCH_TIME`, then the hand moving at least `DRAG_START` pixels, presses the left button. The pointer then follows the hand, scaled by `DRAG_SPEED`. Opening the pinch drops it. Losing the hand, pausing, quitting or a kill signal drops it too, through `drop()`, so the button is never left held down.
+- Order of checks each frame: no hand, pause, right-click pose, scroll pose, pinch (click or drag), then pointer movement. Earlier checks block later ones.
+- Quitting with Ctrl+C, terminal close (`SIGHUP`) or `SIGTERM` runs the cleanup and prints the summary.
+
+## Settings the user chose
+
+| Setting | Value | Note |
+|---|---|---|
+| `SCROLL_STEP` | 0.044 | Tried and chosen by the user. Earlier 0.025 was too sensitive and 0.05 was good |
+| `INVERT_SCROLL` | False | |
+| `PAUSE_HOLD` | 1.0 | Same movement pauses and resumes. The user accepted this |
+| `DRAG_SPEED` | 0.75 | First attempt, no confirmation yet |
+| Others | see the code | Starting values the user accepted by using them |
+
+The "finger straight" and "finger folded" cut-offs (1.15 and 1.05) are fixed inside the pose functions (`two_fingers`, `open_palm` and `three_fingers`), not named settings.
+
+## Decisions already made
+
+- **MediaPipe 1.2.3**, pinned, with Python 3.13 only (`requires-python = ">=3.13,<3.14"`). It also installs OpenCV. A scheduled CI job tries the newest MediaPipe as an early warning.
+- **python-xlib with XTEST** for mouse events: small, direct and enough for X11. No pynput, no evdev.
+- **No GUI, no preview, no extra threads** in the app. `tools/preview.py` is separate.
+- The model file is downloaded by `download_model.sh` and not stored in Git.
+- Desktop pop-ups for pause use `notify-send` if it exists. It is optional.
+- MediaPipe sends usage metrics to Google. The README says so. The user has not asked to block it.
+- Public repo, MIT licence, `uv.lock` committed, CI runs on pushes, pull requests and every Monday.
+
+## Ideas for next steps
+
+Ask the user which to do first. One at a time.
+
+1. **Settle right-click and drag:** get the user's feedback and tune `DRAG_SPEED`, `DRAG_START` and `RIGHT_HOLD` if needed, as a small patch.
+2. **Page Up and Page Down:** the user asked for these at the start. Scrolling covers most of it. Ask whether they want separate key presses and what gesture.
+3. **Easy start and stop:** a launcher or shortcut so they do not need a terminal. Keep the camera off when stopped.
+4. **Pinch zoom:** last, because it is the easiest to confuse with other gestures. Measure false triggers.
+5. **Make the finger thresholds named settings,** and add a small tuning guide to the README.
+
+## Known limits
+
+- X11 only. Wayland is not supported.
+- Poor light breaks hand detection. Holding an arm up is tiring, so small movements matter.
+- Closing or deleting things needs a deliberate action, not a single gesture.
+- The MediaPipe library prints harmless `INFO` and `WARNING` lines when it starts.
+- CI cannot test the camera or recognition quality. Only the user can.
+
+## Working with this user
+
+- They prefer small steps and short answers, and they run each step and paste back results.
+- They wanted the lightest possible app and asked to be told what is and is not tested.
+- They push themselves. Early changes came as Python apply scripts. On 2026-12-08 they asked for `git am` patches instead: a branch, `git am ~/Downloads/<file>.patch`, `git push -u origin <branch>`, plus a pull request description every time. See `docs/PATCH_WORKFLOW.md`. Do not use apply scripts.
+- Tuning is reported as a one-line `sed` command or a new value, with a table of "if it feels X, try Y".
