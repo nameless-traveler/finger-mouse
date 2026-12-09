@@ -23,8 +23,9 @@ Reported by the user at each step (printed when the app quits). CPU is the share
 | Plus click | 6.0% | 204 MB |
 | Plus scroll | 6.0% | 207 MB |
 | Plus pause (part of the run paused) | 5.0% | 205 MB |
+| Plus right-click and drag (reported 2026-12-10) | 5.9% | 204 MB |
 
-No numbers have been reported yet for right-click and drag. Keep new features near these numbers. Detection was only 1% in a dim room and became reliable with better light, so lighting matters more than any setting.
+With right-click and drag, 5.9% and 204 MB is in line with the earlier versions (one run, so small differences mean little). Keep new features near these numbers. Detection was only 1% in a dim room and became reliable with better light, so lighting matters more than any setting.
 
 ## Status
 
@@ -32,12 +33,12 @@ No numbers have been reported yet for right-click and drag. Keep new features ne
 |---|---|
 | Pointer, left click, double click, scroll, pause and resume | On `main`, CI passing, tried by the user and "worked great" |
 | Licence, tests, CI, uv project, README | On `main` |
-| Right-click and drag | On `main` (commit "Add right-click and drag", 2026-12-08). Covered by the fake-camera tests. The user has not yet said how either felt with the final settings |
-| Drag speed `DRAG_SPEED` | 0.75, on `main`. The user found drag too sensitive and asked for a bit less, so this is a first attempt with no confirmation yet |
+| Right-click and drag | On `main` (commit "Add right-click and drag", 2026-12-08). Covered by the fake-camera tests. On 2026-12-10 the user said both felt good with the current settings |
+| Drag speed `DRAG_SPEED` | 0.7, on `main` (the user lowered it from 0.75 in commit "chore:reduce drag speed to 0.7"). Confirmed good on 2026-12-10 |
 
 On 2026-12-08 CI had passed for that commit on `main`, and the Monday run on 2026-12-07 (which also tries the newest MediaPipe) had passed too. Both were read from the GitHub Actions page.
 
-**First steps for you:** read the code, run lint and tests, then ask the user how right-click and drag felt and what their `Average CPU` and `Peak RAM` were.
+**First steps for you:** read the code and run lint and tests. Right-click and drag are settled. Ask the user for `Average CPU` and `Peak RAM` after the next feature they try.
 
 ## How the app works
 
@@ -62,7 +63,7 @@ On 2026-12-08 CI had passed for that commit on `main`, and the Monday run on 202
 | `SCROLL_STEP` | 0.044 | Tried and chosen by the user. Earlier 0.025 was too sensitive and 0.05 was good |
 | `INVERT_SCROLL` | False | |
 | `PAUSE_HOLD` | 1.0 | Same movement pauses and resumes. The user accepted this |
-| `DRAG_SPEED` | 0.75 | First attempt, no confirmation yet |
+| `DRAG_SPEED` | 0.7 | Lowered from 0.75 by the user. Felt good |
 | Others | see the code | Starting values the user accepted by using them |
 
 The "finger straight" and "finger folded" cut-offs (1.15 and 1.05) are fixed inside the pose functions (`two_fingers`, `open_palm` and `three_fingers`), not named settings.
@@ -81,7 +82,7 @@ The "finger straight" and "finger folded" cut-offs (1.15 and 1.05) are fixed ins
 
 Ask the user which to do first. One at a time.
 
-1. **Settle right-click and drag:** get the user's feedback and tune `DRAG_SPEED`, `DRAG_START` and `RIGHT_HOLD` if needed, as a small patch.
+1. ~~Settle right-click and drag~~ Done on 2026-12-10: the user said both felt good, so `DRAG_SPEED`, `DRAG_START` and `RIGHT_HOLD` stay as they are.
 2. **Page Up and Page Down:** the user asked for these at the start. Scrolling covers most of it. Ask whether they want separate key presses and what gesture.
 3. **Easy start and stop:** a launcher or shortcut so they do not need a terminal. Keep the camera off when stopped.
 4. **Pinch zoom:** last, because it is the easiest to confuse with other gestures. Measure false triggers.
