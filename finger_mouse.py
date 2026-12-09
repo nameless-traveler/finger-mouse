@@ -139,7 +139,7 @@ def notify(message):
 
 RIGHT_HOLD = 0.5  # seconds to hold three fingers up to right-click
 DRAG_START = 60  # screen pixels the hand must move before a drag begins
-DRAG_SPEED = 0.75  # drag speed compared with the pointer (lower = slower)
+DRAG_SPEED = 0.7  # drag speed compared with the pointer (lower = slower)
 
 
 def three_fingers(hand, width, height):
