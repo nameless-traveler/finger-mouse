@@ -1,4 +1,4 @@
-"""Finger mouse: pointer, clicks, drag, scroll, pause. Ctrl+C to quit."""
+"""Finger mouse: pointer, clicks, drag, scroll, page keys, pause. Ctrl+C to quit."""
 import math
 import shutil
 import signal
@@ -9,7 +9,7 @@ import cv2
 import mediapipe as mp
 import psutil
 from mediapipe.tasks.python import BaseOptions, vision
-from Xlib import X, display
+from Xlib import XK, X, display
 from Xlib.ext import xtest
 
 ACTIVE_FPS, IDLE_FPS = 15, 5
@@ -146,7 +146,7 @@ def notify(message):
 
 RIGHT_HOLD = 0.5  # seconds to hold three fingers up to right-click
 DRAG_START = 60  # screen pixels the hand must move before a drag begins
-DRAG_SPEED = 0.7  # drag speed compared with the pointer (lower = slower)
+DRAG_SPEED = 0.65  # drag speed compared with the pointer (lower = slower)
 
 
 def three_fingers(hand, width, height):
@@ -155,6 +155,21 @@ def three_fingers(hand, width, height):
         finger_reach(hand, width, height, tip) for tip in (8, 12, 16, 20))
     return (index > STRAIGHT and middle > STRAIGHT and ring > STRAIGHT
             and little < FOLDED)
+
+
+PAGE_HOLD = 0.5  # seconds to hold a thumbs up or down to send Page Up or Page Down
+THUMB_RISE = 0.5  # thumb tip above or below the index knuckle, in palm lengths
+
+
+def thumb_page(hand, width, height):
+    """Fist with the thumb up (1) or down (-1), or 0 for anything else."""
+    reaches = (finger_reach(hand, width, height, tip) for tip in (8, 12, 16, 20))
+    if any(reach >= FOLDED for reach in reaches):
+        return 0
+    palm = max(math.hypot((hand[0].x - hand[9].x) * width,
+                          (hand[0].y - hand[9].y) * height), 1e-6)
+    rise = (hand[5].y - hand[4].y) * height / palm  # image y grows downwards
+    return 1 if rise > THUMB_RISE else -1 if rise < -THUMB_RISE else 0
 
 
 def hand_point(hand, size):
@@ -221,6 +236,9 @@ def main():
     paused = False
     right = HoldToggle(RIGHT_HOLD)
     drag = Drag()
+    page_up, page_down = HoldToggle(PAGE_HOLD), HoldToggle(PAGE_HOLD)
+    page_keys = {1: screen.keysym_to_keycode(XK.string_to_keysym("Prior")),
+                 -1: screen.keysym_to_keycode(XK.string_to_keysym("Next"))}
 
     def drop():  # never leave the left button held down
         if drag.active:
@@ -254,6 +272,8 @@ def main():
                     if now - last_seen > 0.3:
                         drop()
                         right.reset()
+                        page_up.reset()
+                        page_down.reset()
                         position = None
                         pinch.reset()
                         scroll.reset()
@@ -271,9 +291,27 @@ def main():
                 if palm or paused:  # no pointer movement, clicks or scrolling
                     drop()
                     right.reset()
+                    page_up.reset()
+                    page_down.reset()
                     pinch.reset()
                     scroll.reset()
                     hold_until = now + 0.3
+                    continue
+                page = pinch.since is None and thumb_page(
+                    hand, frame.shape[1], frame.shape[0])
+                fire_up = page_up.update(page == 1, now)
+                fire_down = page_down.update(page == -1, now)
+                if page:  # thumbs up or down: keep the pointer still
+                    pinch.reset()
+                    scroll.reset()
+                    right.reset()
+                    hold_until = now + 0.3
+                    if fire_up or fire_down:
+                        key = page_keys[1 if fire_up else -1]
+                        xtest.fake_input(screen, X.KeyPress, key)
+                        xtest.fake_input(screen, X.KeyRelease, key)
+                        screen.sync()
+                        print("Page up" if fire_up else "Page down")
                     continue
                 three = pinch.since is None and three_fingers(
                     hand, frame.shape[1], frame.shape[0])

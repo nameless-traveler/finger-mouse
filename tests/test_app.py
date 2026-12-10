@@ -7,7 +7,7 @@ from types import SimpleNamespace
 import hands
 import numpy as np
 import pytest
-from Xlib import X
+from Xlib import XK, X
 
 import finger_mouse as fm
 
@@ -60,6 +60,7 @@ def run_app(monkeypatch, script):
     root = SimpleNamespace(
         get_geometry=lambda: SimpleNamespace(width=1920, height=1080))
     screen = SimpleNamespace(screen=lambda: SimpleNamespace(root=root),
+                             keysym_to_keycode=lambda keysym: keysym,
                              sync=lambda: None, close=lambda: None)
 
     def fake_input(_screen, kind, detail=0, x=0, y=0):
@@ -207,3 +208,69 @@ def test_ok_sign_pinch_does_not_pause(monkeypatch):
     events = run_app(monkeypatch, [
         READY, (fm.PAUSE_HOLD + 0.5, ok_sign), READY, QUICK, READY])
     assert buttons(events) == [LEFT_DOWN, LEFT_UP]
+
+
+PAGE_UP, PAGE_DOWN = XK.string_to_keysym("Prior"), XK.string_to_keysym("Next")
+PAGE_UP_KEY = [(X.KeyPress, PAGE_UP), (X.KeyRelease, PAGE_UP)]
+PAGE_DOWN_KEY = [(X.KeyPress, PAGE_DOWN), (X.KeyRelease, PAGE_DOWN)]
+
+
+@pytest.mark.parametrize("hand, seconds, expected", [
+    (hands.THUMBS_UP, fm.PAGE_HOLD + 0.4, PAGE_UP_KEY),
+    (hands.THUMBS_DOWN, fm.PAGE_HOLD + 0.4, PAGE_DOWN_KEY),
+    (hands.THUMBS_UP, fm.PAGE_HOLD * 5, PAGE_UP_KEY),
+    (hands.THUMBS_DOWN, fm.PAGE_HOLD * 5, PAGE_DOWN_KEY),
+    (hands.THUMBS_UP, fm.PAGE_HOLD / 2, []),
+    (hands.THUMBS_DOWN, fm.PAGE_HOLD / 2, []),
+], ids=["up", "down", "up-held-long", "down-held-long", "up-too-short",
+        "down-too-short"])
+def test_thumbs_send_one_page_key_per_hold(monkeypatch, hand, seconds, expected):
+    events = run_app(monkeypatch, [READY, (seconds, hand), READY])
+    assert buttons(events) == expected
+
+
+def test_page_key_can_repeat_after_the_pose_ends(monkeypatch):
+    hold = (fm.PAGE_HOLD + 0.4, hands.THUMBS_DOWN)
+    events = run_app(monkeypatch, [READY, hold, READY, hold, READY])
+    assert buttons(events) == PAGE_DOWN_KEY * 2
+
+
+def test_switching_between_thumbs_up_and_down_needs_a_full_hold(monkeypatch):
+    short = fm.PAGE_HOLD * 0.6
+    script = [READY, (short, hands.THUMBS_UP), (short, hands.THUMBS_DOWN),
+              (short, hands.THUMBS_UP), READY]
+    assert buttons(run_app(monkeypatch, script)) == []
+
+
+def test_losing_the_hand_restarts_the_page_hold(monkeypatch):
+    short = fm.PAGE_HOLD * 0.6
+    script = [READY, (short, hands.THUMBS_UP), (0.5, None),
+              (short, hands.THUMBS_UP), READY]
+    assert buttons(run_app(monkeypatch, script)) == []
+
+
+def test_pointer_stays_still_for_thumbs_and_just_after(monkeypatch):
+    up_moved = hands.make_hand(up=(), thumb=(0.40, 0.35), dx=0.1)
+    pointing_moved = hands.make_hand(dx=0.1)
+    events = run_app(monkeypatch, [READY, (0.2, up_moved), (0.2, pointing_moved)])
+    assert len(set(positions(events))) == 1
+    assert buttons(events) == []
+
+
+def test_thumbs_do_nothing_while_paused(monkeypatch):
+    events = run_app(monkeypatch, [
+        READY, HOLD_PALM, (fm.PAGE_HOLD + 0.4, hands.THUMBS_UP)])
+    assert buttons(events) == []
+
+
+def test_thumbs_pose_from_the_start_does_not_move_the_pointer(monkeypatch):
+    events = run_app(monkeypatch, [(fm.PAGE_HOLD + 0.4, hands.THUMBS_UP)])
+    assert positions(events) == []
+    assert buttons(events) == PAGE_UP_KEY
+
+
+def test_pausing_restarts_the_page_hold(monkeypatch):
+    short = fm.PAGE_HOLD * 0.6
+    script = [READY, (short, hands.THUMBS_UP), HOLD_PALM, READY, HOLD_PALM,
+              (short, hands.THUMBS_UP), READY]
+    assert buttons(run_app(monkeypatch, script)) == []

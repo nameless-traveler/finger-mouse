@@ -24,8 +24,9 @@ Reported by the user at each step (printed when the app quits). CPU is the share
 | Plus scroll | 6.0% | 207 MB |
 | Plus pause (part of the run paused) | 5.0% | 205 MB |
 | Plus right-click and drag (reported 2026-12-10) | 5.9% | 204 MB |
+| Plus Page Up and Page Down (reported 2026-12-11) | 5.6% | 235 MB |
 
-With right-click and drag, 5.9% and 204 MB is in line with the earlier versions (one run, so small differences mean little). Keep new features near these numbers. Detection was only 1% in a dim room and became reliable with better light, so lighting matters more than any setting.
+With right-click and drag, 5.9% and 204 MB is in line with the earlier versions (one run, so small differences mean little). Page Up and Page Down gave 5.6% and 235 MB. The CPU is fine. The RAM is 31 MB above the row before, but this feature adds almost no memory, so it is probably run-to-run variation. Watch the RAM in later rows. Keep new features near these numbers. Detection was only 1% in a dim room and became reliable with better light, so lighting matters more than any setting.
 
 ## Status
 
@@ -34,7 +35,8 @@ With right-click and drag, 5.9% and 204 MB is in line with the earlier versions 
 | Pointer, left click, double click, scroll, pause and resume | On `main`, CI passing, tried by the user and "worked great" |
 | Licence, tests, CI, uv project, README | On `main` |
 | Right-click and drag | On `main` (commit "Add right-click and drag", 2026-12-08). Covered by the fake-camera tests. On 2026-12-10 the user said both felt good with the current settings |
-| Drag speed `DRAG_SPEED` | 0.7, on `main` (the user lowered it from 0.75 in commit "chore:reduce drag speed to 0.7"). Confirmed good on 2026-12-10 |
+| Drag speed `DRAG_SPEED` | 0.65. The user lowered it from 0.75 to 0.7 in commit "chore:reduce drag speed to 0.7" (confirmed good on 2026-12-10), then asked for 0.65 on 2026-12-11 with the Page Up and Page Down patch |
+| Page Up and Page Down (thumbs up and down) | Added 2026-12-10, patch "Add Page Up and Page Down". Covered by the fake-camera tests and a real X key test. The user tried it on 2026-12-11 and said everything works great, with `PAGE_HOLD` 0.5 and `THUMB_RISE` 0.5 unchanged. They did not mention accidental fires |
 
 On 2026-12-08 CI had passed for that commit on `main`, and the Monday run on 2026-12-07 (which also tries the newest MediaPipe) had passed too. Both were read from the GitHub Actions page.
 
@@ -53,7 +55,8 @@ On 2026-12-08 CI had passed for that commit on `main`, and the Monday run on 202
 - **Pause:** an open palm (four fingers straight, thumb away, not pinching) held `PAUSE_HOLD` toggles pause. The pose must end before it can toggle again.
 - **Right-click:** index, middle and ring fingers straight, little folded, held `RIGHT_HOLD`. It fires once per hold.
 - **Drag:** a pinch held longer than `MAX_PINCH_TIME`, then the hand moving at least `DRAG_START` pixels, presses the left button. The pointer then follows the hand, scaled by `DRAG_SPEED`. Opening the pinch drops it. Losing the hand, pausing, quitting or a kill signal drops it too, through `drop()`, so the button is never left held down.
-- Order of checks each frame: no hand, pause, right-click pose, scroll pose, pinch (click or drag), then pointer movement. Earlier checks block later ones.
+- **Page keys:** a fist (all four fingers folded) with the thumb tip at least `THUMB_RISE` palm lengths above (Page Up) or below (Page Down) the index knuckle, held `PAGE_HOLD`. It fires once per hold. The key goes to the focused window, not the window under the pointer, unlike scrolling.
+- Order of checks each frame: no hand, pause, page keys, right-click pose, scroll pose, pinch (click or drag), then pointer movement. Earlier checks block later ones.
 - Quitting with Ctrl+C, terminal close (`SIGHUP`) or `SIGTERM` runs the cleanup and prints the summary.
 
 ## Settings the user chose
@@ -63,7 +66,9 @@ On 2026-12-08 CI had passed for that commit on `main`, and the Monday run on 202
 | `SCROLL_STEP` | 0.044 | Tried and chosen by the user. Earlier 0.025 was too sensitive and 0.05 was good |
 | `INVERT_SCROLL` | False | |
 | `PAUSE_HOLD` | 1.0 | Same movement pauses and resumes. The user accepted this |
-| `DRAG_SPEED` | 0.7 | Lowered from 0.75 by the user. Felt good |
+| `DRAG_SPEED` | 0.65 | Lowered from 0.75 to 0.7, then to 0.65, by the user. Lower = slower drag |
+| `PAGE_HOLD` | 0.5 | The user tried it and it works great |
+| `THUMB_RISE` | 0.5 | The user tried it and it works great. Lower = easier to trigger |
 | Others | see the code | Starting values the user accepted by using them |
 
 The finger cut-offs are named settings: `STRAIGHT` (1.15), `FOLDED` (1.05) and `THUMB_AWAY` (0.5). Every pose function uses them. The README has a tuning table.
@@ -83,7 +88,7 @@ The finger cut-offs are named settings: `STRAIGHT` (1.15), `FOLDED` (1.05) and `
 Ask the user which to do first. One at a time.
 
 1. ~~Settle right-click and drag~~ Done on 2026-12-10: the user said both felt good, so `DRAG_SPEED`, `DRAG_START` and `RIGHT_HOLD` stay as they are.
-2. **Page Up and Page Down:** the user asked for these at the start. Scrolling covers most of it. Ask whether they want separate key presses and what gesture.
+2. ~~Page Up and Page Down~~ Done: thumbs up and down. The user tried it on 2026-12-11 and said everything works great (5.6% CPU, 235 MB).
 3. **Easy start and stop:** a launcher or shortcut so they do not need a terminal. Keep the camera off when stopped.
 4. **Pinch zoom:** last, because it is the easiest to confuse with other gestures. Measure false triggers.
 5. ~~Make the finger thresholds named settings, and add a tuning guide~~ Done: `STRAIGHT`, `FOLDED`, `THUMB_AWAY`, and the README "Tuning" table. No values changed.

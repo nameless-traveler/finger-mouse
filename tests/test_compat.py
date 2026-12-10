@@ -6,7 +6,7 @@ import mediapipe as mp
 import numpy as np
 import pytest
 from mediapipe.tasks.python import BaseOptions, vision
-from Xlib import X, display
+from Xlib import XK, X, display
 from Xlib.ext import xtest
 
 MODEL = Path(__file__).resolve().parent.parent / "hand_landmarker.task"
@@ -38,5 +38,32 @@ def test_x11_pointer_moves():
         screen.sync()
         pointer = screen.screen().root.query_pointer()
         assert (pointer.root_x, pointer.root_y) == (123, 45)
+    finally:
+        screen.close()
+
+
+@pytest.mark.skipif(os.environ.get("FINGER_MOUSE_XTEST") != "1",
+                    reason="uses the real X server, so it only runs in CI")
+def test_x11_page_keys_reach_the_focused_window():
+    screen = display.Display()
+    try:
+        root = screen.screen().root
+        window = root.create_window(0, 0, 100, 100, 0, screen.screen().root_depth,
+                                    event_mask=X.KeyPressMask | X.KeyReleaseMask)
+        window.map()
+        screen.sync()
+        screen.set_input_focus(window, X.RevertToParent, X.CurrentTime)
+        wanted = [XK.string_to_keysym("Prior"), XK.string_to_keysym("Next")]
+        for keysym in wanted:
+            code = screen.keysym_to_keycode(keysym)
+            xtest.fake_input(screen, X.KeyPress, code)
+            xtest.fake_input(screen, X.KeyRelease, code)
+        screen.sync()
+        got = []
+        while screen.pending_events():
+            event = screen.next_event()
+            if event.type == X.KeyPress:
+                got.append(screen.keycode_to_keysym(event.detail, 0))
+        assert got == wanted
     finally:
         screen.close()
