@@ -121,3 +121,24 @@ def test_drag_speed_scales_both_directions(monkeypatch):
     drag = fm.Drag()
     drag.update((100, 100), (500, 500), SCREEN)
     assert drag.update((300, 200), (500, 500), SCREEN) == (600, 550)
+
+
+def test_finger_cutoffs_follow_the_settings(monkeypatch):
+    three = hands.make_hand(up=("index", "middle", "ring"))
+    assert fm.two_fingers(hands.TWO_FINGERS, *SIZE)
+    assert fm.three_fingers(three, *SIZE)
+    assert fm.open_palm(hands.OPEN_PALM, *SIZE)
+    monkeypatch.setattr(fm, "STRAIGHT", 99)  # nothing counts as straight
+    assert not fm.two_fingers(hands.TWO_FINGERS, *SIZE)
+    assert not fm.three_fingers(three, *SIZE)
+    assert not fm.open_palm(hands.OPEN_PALM, *SIZE)
+    monkeypatch.undo()
+    monkeypatch.setattr(fm, "FOLDED", 0.0)  # nothing counts as folded
+    assert not fm.two_fingers(hands.TWO_FINGERS, *SIZE)
+    assert not fm.three_fingers(three, *SIZE)
+
+
+def test_thumb_away_follows_the_setting(monkeypatch):
+    assert fm.open_palm(hands.OPEN_PALM, *SIZE)
+    monkeypatch.setattr(fm, "THUMB_AWAY", 99)
+    assert not fm.open_palm(hands.OPEN_PALM, *SIZE)

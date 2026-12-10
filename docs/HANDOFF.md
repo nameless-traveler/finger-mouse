@@ -66,7 +66,7 @@ On 2026-12-08 CI had passed for that commit on `main`, and the Monday run on 202
 | `DRAG_SPEED` | 0.7 | Lowered from 0.75 by the user. Felt good |
 | Others | see the code | Starting values the user accepted by using them |
 
-The "finger straight" and "finger folded" cut-offs (1.15 and 1.05) are fixed inside the pose functions (`two_fingers`, `open_palm` and `three_fingers`), not named settings.
+The finger cut-offs are named settings: `STRAIGHT` (1.15), `FOLDED` (1.05) and `THUMB_AWAY` (0.5). Every pose function uses them. The README has a tuning table.
 
 ## Decisions already made
 
@@ -86,7 +86,7 @@ Ask the user which to do first. One at a time.
 2. **Page Up and Page Down:** the user asked for these at the start. Scrolling covers most of it. Ask whether they want separate key presses and what gesture.
 3. **Easy start and stop:** a launcher or shortcut so they do not need a terminal. Keep the camera off when stopped.
 4. **Pinch zoom:** last, because it is the easiest to confuse with other gestures. Measure false triggers.
-5. **Make the finger thresholds named settings,** and add a small tuning guide to the README.
+5. ~~Make the finger thresholds named settings, and add a tuning guide~~ Done: `STRAIGHT`, `FOLDED`, `THUMB_AWAY`, and the README "Tuning" table. No values changed.
 
 ## Known limits
 
