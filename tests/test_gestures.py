@@ -142,3 +142,41 @@ def test_thumb_away_follows_the_setting(monkeypatch):
     assert fm.open_palm(hands.OPEN_PALM, *SIZE)
     monkeypatch.setattr(fm, "THUMB_AWAY", 99)
     assert not fm.open_palm(hands.OPEN_PALM, *SIZE)
+
+
+def thumb_at(rise):
+    """A fist whose thumb tip is `rise` palm lengths above the index knuckle."""
+    return hands.make_hand(up=(), thumb=(0.40, 0.60 - rise * 0.2))
+
+
+@pytest.mark.parametrize("hand, page", [
+    (hands.THUMBS_UP, 1),
+    (hands.THUMBS_DOWN, -1),
+    (hands.FIST, 0),
+    (hands.make_hand(up=(), thumb_out=False), 0),
+    (hands.POINTING, 0),
+    (hands.TWO_FINGERS, 0),
+    (hands.OPEN_PALM, 0),
+    (hands.PINCHED, 0),
+    (thumb_at(fm.THUMB_RISE / 2), 0),
+    (thumb_at(-fm.THUMB_RISE / 2), 0),
+    (thumb_at(fm.THUMB_RISE * 1.5), 1),
+    (thumb_at(-fm.THUMB_RISE * 1.5), -1),
+], ids=["up", "down", "fist", "thumb-tucked", "pointing", "two-fingers", "palm",
+        "pinched", "small-rise", "small-drop", "rise-just-enough", "drop-just-enough"])
+def test_thumb_page_pose(hand, page):
+    assert fm.thumb_page(hand, *SIZE) == page
+
+
+def test_thumb_page_needs_all_four_fingers_folded():
+    thumb_up_pointing = hands.make_hand(up=("index",), thumb=(0.40, 0.35))
+    assert fm.thumb_page(thumb_up_pointing, *SIZE) == 0
+
+
+def test_thumb_page_follows_the_settings(monkeypatch):
+    monkeypatch.setattr(fm, "THUMB_RISE", 99)
+    assert fm.thumb_page(hands.THUMBS_UP, *SIZE) == 0
+    assert fm.thumb_page(hands.THUMBS_DOWN, *SIZE) == 0
+    monkeypatch.undo()
+    monkeypatch.setattr(fm, "FOLDED", 0.0)
+    assert fm.thumb_page(hands.THUMBS_UP, *SIZE) == 0

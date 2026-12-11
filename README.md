@@ -24,6 +24,12 @@ Run from the project folder. Press Ctrl+C to quit.
 | Open palm for 1 second | Pause or resume |
 | Three fingers up, little finger folded, for half a second | Right click |
 | Pinch, hold for 0.7 seconds, then move your hand | Drag (open to drop) |
+| Fist with the thumb straight up, for half a second | Page Up |
+| Fist with the thumb straight down, for half a second | Page Down |
+
+Page Up and Page Down are key presses, so they go to the window that has focus
+(click it first), not to the window under the pointer like scrolling. Hold the
+thumb pose once per press: lower your hand and do it again for another page.
 
 Holding a pinch without moving, then opening it, does nothing.
 If hand tracking is lost or you pause during a drag, the item is dropped
@@ -50,6 +56,8 @@ Change one value at a time, then run the app again. For example, to slow the dra
 | Scroll starts by accident | Raise `SCROLL_DELAY` |
 | Pause or resume fires by accident | Raise `PAUSE_HOLD` |
 | Right click fires by accident | Raise `RIGHT_HOLD` |
+| Page Up or Down fires by accident | Raise `PAGE_HOLD` or `THUMB_RISE` |
+| Thumbs up or down is not noticed | Lower `THUMB_RISE`, and fold all four fingers firmly |
 | Drag starts by accident | Raise `DRAG_START` |
 | Drag is too fast | Lower `DRAG_SPEED` |
 | A quick click is treated as a drag | Raise `MAX_PINCH_TIME` |
