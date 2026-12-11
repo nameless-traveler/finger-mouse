@@ -92,6 +92,17 @@ def test_it_tells_you_with_a_popup(box):
     assert "Finger mouse on" in box.notes.read_text()
 
 
+def test_it_tells_you_with_a_popup_when_it_stops(box):
+    box.toggle()
+    box.toggle()
+    popups = box.notes.read_text().splitlines()
+    assert len(popups) >= 2
+    assert "Finger mouse on" in popups[0]
+    assert "Finger mouse off" in popups[-1]
+    assert "Average CPU: 1.0%" in popups[-1]  # the stop popup carries the summary
+    assert "Peak RAM: 2 MB" in popups[-1]
+
+
 def test_stale_pid_file_never_stops_another_program(box):
     other = subprocess.Popen(["sleep", "30"])
     try:

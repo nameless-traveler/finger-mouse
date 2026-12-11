@@ -1,7 +1,7 @@
 # Finger Mouse
 
 Control the mouse with your fingers using a webcam. Built to be lightweight.
-Tested on Debian 13 with XFCE (X11). It does not support Wayland.
+Tested on Debian 13 with Xfce 4.20.1 (X11). It does not support Wayland.
 
 ## Setup
 
@@ -18,8 +18,9 @@ Run from the project folder. Press Ctrl+C to quit.
 
 `tools/toggle.sh` turns the finger mouse on if it is off, and off if it is on. The
 camera is only on while the app runs. You can use it from a terminal, from the
-applications menu, or with a keyboard shortcut. Tested on Debian 13 with the Xfce
-desktop.
+applications menu, or with a keyboard shortcut. Tested on Debian 13 with Xfce 4.20.1:
+`xfce4-about --version` prints `xfce4-about 4.20.1 (Xfce 4.20)` there. Other Xfce
+versions are not tested. To see yours, run that command in a terminal.
 
 From a terminal, in the project folder:
 
