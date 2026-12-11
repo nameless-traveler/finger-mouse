@@ -58,6 +58,11 @@ SCROLL_STEP = 0.044  # higher = less sensitive
 INVERT_SCROLL = False  # True reverses the direction
 
 
+STRAIGHT = 1.15  # finger counts as straight above this reach (higher = stricter)
+FOLDED = 1.05  # finger counts as folded below this reach (lower = stricter)
+THUMB_AWAY = 0.5  # open palm: thumb tip this far from the index knuckle, in palm lengths
+
+
 def finger_reach(hand, width, height, tip):
     """Fingertip distance from the wrist, compared with its middle joint."""
     def from_wrist(i):
@@ -70,7 +75,8 @@ def two_fingers(hand, width, height):
     """Index and middle fingers straight, ring and little fingers folded."""
     index, middle, ring, little = (
         finger_reach(hand, width, height, tip) for tip in (8, 12, 16, 20))
-    return index > 1.15 and middle > 1.15 and ring < 1.05 and little < 1.05
+    return (index > STRAIGHT and middle > STRAIGHT
+            and ring < FOLDED and little < FOLDED)
 
 
 class Scroll:
@@ -103,8 +109,9 @@ def open_palm(hand, width, height):
     def gap(a, b):
         return math.hypot((hand[a].x - hand[b].x) * width,
                           (hand[a].y - hand[b].y) * height)
-    straight = all(gap(tip, 0) > 1.15 * gap(tip - 2, 0) for tip in (8, 12, 16, 20))
-    return straight and gap(4, 5) > 0.5 * gap(0, 9)
+    straight = all(gap(tip, 0) > STRAIGHT * gap(tip - 2, 0)
+                   for tip in (8, 12, 16, 20))
+    return straight and gap(4, 5) > THUMB_AWAY * gap(0, 9)
 
 
 class HoldToggle:
@@ -146,7 +153,8 @@ def three_fingers(hand, width, height):
     """Index, middle and ring fingers straight, little finger folded."""
     index, middle, ring, little = (
         finger_reach(hand, width, height, tip) for tip in (8, 12, 16, 20))
-    return index > 1.15 and middle > 1.15 and ring > 1.15 and little < 1.05
+    return (index > STRAIGHT and middle > STRAIGHT and ring > STRAIGHT
+            and little < FOLDED)
 
 
 def hand_point(hand, size):
