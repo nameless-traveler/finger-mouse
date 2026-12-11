@@ -14,6 +14,76 @@ Run from the project folder. Press Ctrl+C to quit.
 
     .venv/bin/python finger_mouse.py
 
+## Start and stop without a terminal
+
+`tools/toggle.sh` turns the finger mouse on if it is off, and off if it is on. The
+camera is only on while the app runs. You can use it from a terminal, from the
+applications menu, or with a keyboard shortcut. Tested on Debian 13 with the Xfce
+desktop.
+
+From a terminal, in the project folder:
+
+    sh tools/toggle.sh
+
+Run it again to stop. A popup says "Finger mouse on" or "Finger mouse off", and the
+"off" popup shows the average CPU and peak RAM of that run.
+
+### Step 1: add it to the applications menu
+
+In the terminal, in the project folder, run:
+
+    sh tools/toggle.sh --install
+
+Then open the **Applications** menu (top left), go to **Accessories**, and look for
+**Finger Mouse (start or stop)**. Click it to turn the finger mouse on, and click it
+again to turn it off.
+
+### Step 2: find the full path to the script (for the shortcut)
+
+A shortcut needs the full path, so find it once:
+
+1. Open the `finger-mouse` folder in your file manager. Right-click an empty space in
+   the folder and choose **Open Terminal Here**.
+2. In the terminal type `pwd` and press Enter. It prints the full path of the
+   folder, for example `/home/alex/finger-mouse`. Yours will be different.
+3. Add `/tools/toggle.sh` to the end and put `sh ` in front. With the example
+   above the command is `sh /home/alex/finger-mouse/tools/toggle.sh`.
+
+To get the whole command ready to copy, type this in the same terminal and copy the
+line it prints:
+
+    echo "sh \"$(pwd)/tools/toggle.sh\""
+
+The quotes keep it working if a folder name has spaces in it.
+
+### Step 3: add a keyboard shortcut
+
+1. Open the **Applications** menu (top left), choose **Settings**, then **Keyboard**.
+   (Or press Alt+F2, type `xfce4-keyboard-settings` and press Enter.)
+2. Open the **Application Shortcuts** tab and click **Add**. A "Shortcut Command"
+   box opens.
+3. In the **Command** box, paste the command from Step 2, for example
+   `sh /home/alex/finger-mouse/tools/toggle.sh`, and click **OK**.
+4. A new box asks you to press the keys. Press the combination you want. For
+   example `Ctrl+Alt+Shift+M` worked in testing. Pick one that is not already in the
+   list on that tab.
+5. Try it. Press the shortcut once to turn the finger mouse on and again to turn it
+   off. To change or remove it later, select it in the same tab and use **Edit** or
+   **Remove**.
+
+### Good to know
+
+- Popups need `notify-send`. On Debian: `sudo apt install libnotify-bin`. Without it
+  the app still starts and stops, but you see no popup.
+- If it does not start, look at `finger-mouse.log` in your runtime folder (usually
+  `/run/user/1000`). The last line of that file after a stop is the average CPU and
+  peak RAM.
+- The script only knows about copies it started itself. If you started the app in a
+  terminal, stop it there with Ctrl+C.
+- Other desktops (GNOME, KDE and others) are not tested. The menu entry uses the
+  standard format, so it should appear there too. Each desktop has its own keyboard
+  shortcut settings: add the same command from Step 2 there.
+
 ## Gestures
 
 | Gesture | Action |

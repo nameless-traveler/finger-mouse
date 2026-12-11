@@ -25,8 +25,9 @@ Reported by the user at each step (printed when the app quits). CPU is the share
 | Plus pause (part of the run paused) | 5.0% | 205 MB |
 | Plus right-click and drag (reported 2026-12-10) | 5.9% | 204 MB |
 | Plus Page Up and Page Down (reported 2026-12-11) | 5.6% | 235 MB |
+| Plus start and stop launcher: terminal, menu entry, shortcut (three runs, reported 2026-12-11) | 3.3%, 5.5%, 5.5% | 201, 205, 205 MB |
 
-With right-click and drag, 5.9% and 204 MB is in line with the earlier versions (one run, so small differences mean little). Page Up and Page Down gave 5.6% and 235 MB. The CPU is fine. The RAM is 31 MB above the row before, but this feature adds almost no memory, so it is probably run-to-run variation. Watch the RAM in later rows. Keep new features near these numbers. Detection was only 1% in a dim room and became reliable with better light, so lighting matters more than any setting.
+With right-click and drag, 5.9% and 204 MB is in line with the earlier versions (one run, so small differences mean little). Page Up and Page Down gave 5.6% and 235 MB. The CPU is fine. The RAM is 31 MB above the row before, but this feature adds almost no memory, so it is probably run-to-run variation. Watch the RAM in later rows. The launcher does not change the app. Its three runs gave 3.3% to 5.5% CPU and 201 to 205 MB, so the RAM is back near the usual 204 MB, which fits the 235 MB being run-to-run variation. The CPU spread most likely reflects how much each run was used. Keep new features near these numbers. Detection was only 1% in a dim room and became reliable with better light, so lighting matters more than any setting.
 
 ## Status
 
@@ -37,6 +38,7 @@ With right-click and drag, 5.9% and 204 MB is in line with the earlier versions 
 | Right-click and drag | On `main` (commit "Add right-click and drag", 2026-12-08). Covered by the fake-camera tests. On 2026-12-10 the user said both felt good with the current settings |
 | Drag speed `DRAG_SPEED` | 0.65. The user lowered it from 0.75 to 0.7 in commit "chore:reduce drag speed to 0.7" (confirmed good on 2026-12-10), then asked for 0.65 on 2026-12-11 with the Page Up and Page Down patch |
 | Page Up and Page Down (thumbs up and down) | Added 2026-12-10, patch "Add Page Up and Page Down". Covered by the fake-camera tests and a real X key test. The user tried it on 2026-12-11 and said everything works great, with `PAGE_HOLD` 0.5 and `THUMB_RISE` 0.5 unchanged. They did not mention accidental fires |
+| Start and stop launcher `tools/toggle.sh` | Added 2026-12-11. The user tried it on Debian 13 with Xfce: `sh tools/toggle.sh`, the menu entry (Applications, Accessories) and a keyboard shortcut (Ctrl+Alt+Shift+M) all worked, with a popup on start and stop. The README has step by step Xfce instructions, including how to find the full path with `pwd`. Other desktops are untested |
 
 On 2026-12-08 CI had passed for that commit on `main`, and the Monday run on 2026-12-07 (which also tries the newest MediaPipe) had passed too. Both were read from the GitHub Actions page.
 
@@ -77,7 +79,7 @@ The finger cut-offs are named settings: `STRAIGHT` (1.15), `FOLDED` (1.05) and `
 
 - **MediaPipe 1.2.3**, pinned, with Python 3.13 only (`requires-python = ">=3.13,<3.14"`). It also installs OpenCV. A scheduled CI job tries the newest MediaPipe as an early warning.
 - **python-xlib with XTEST** for mouse events: small, direct and enough for X11. No pynput, no evdev.
-- **No GUI, no preview, no extra threads** in the app. `tools/preview.py` is separate.
+- **No GUI, no preview, no extra threads** in the app. `tools/preview.py` and `tools/toggle.sh` are separate: the launcher is a plain shell script, so the app itself did not change.
 - The model file is downloaded by `download_model.sh` and not stored in Git.
 - Desktop pop-ups for pause use `notify-send` if it exists. It is optional.
 - MediaPipe sends usage metrics to Google. The README says so. The user has not asked to block it.
@@ -89,7 +91,7 @@ Ask the user which to do first. One at a time.
 
 1. ~~Settle right-click and drag~~ Done on 2026-12-10: the user said both felt good, so `DRAG_SPEED`, `DRAG_START` and `RIGHT_HOLD` stay as they are.
 2. ~~Page Up and Page Down~~ Done: thumbs up and down. The user tried it on 2026-12-11 and said everything works great (5.6% CPU, 235 MB).
-3. **Easy start and stop:** a launcher or shortcut so they do not need a terminal. Keep the camera off when stopped.
+3. ~~Easy start and stop~~ Done: `tools/toggle.sh`. The user tried it on 2026-12-11 on Debian 13 with Xfce: terminal, menu entry and keyboard shortcut all work (3.3% to 5.5% CPU, 201 to 205 MB).
 4. **Pinch zoom:** last, because it is the easiest to confuse with other gestures. Measure false triggers.
 5. ~~Make the finger thresholds named settings, and add a tuning guide~~ Done: `STRAIGHT`, `FOLDED`, `THUMB_AWAY`, and the README "Tuning" table. No values changed.
 
