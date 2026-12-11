@@ -8,7 +8,7 @@ The user wants to control the computer with their fingers using a webcam, as an 
 
 ## Environment
 
-- Debian 13, XFCE on **X11**, Python 3.13, `uv` for libraries (no pip).
+- Debian 13, Xfce 4.20.1 on **X11** (`xfce4-about --version` prints `xfce4-about 4.20.1 (Xfce 4.20)`), Python 3.13, `uv` for libraries (no pip).
 - A modest laptop: 4 cores, 8 threads, about 8 GB RAM, no dedicated GPU, a 640x480 webcam.
 - The user tests by running the app on that laptop and pasting back what they saw. You usually cannot run the camera yourself.
 
@@ -38,7 +38,7 @@ With right-click and drag, 5.9% and 204 MB is in line with the earlier versions 
 | Right-click and drag | On `main` (commit "Add right-click and drag", 2026-12-08). Covered by the fake-camera tests. On 2026-12-10 the user said both felt good with the current settings |
 | Drag speed `DRAG_SPEED` | 0.65. The user lowered it from 0.75 to 0.7 in commit "chore:reduce drag speed to 0.7" (confirmed good on 2026-12-10), then asked for 0.65 on 2026-12-11 with the Page Up and Page Down patch |
 | Page Up and Page Down (thumbs up and down) | Added 2026-12-10, patch "Add Page Up and Page Down". Covered by the fake-camera tests and a real X key test. The user tried it on 2026-12-11 and said everything works great, with `PAGE_HOLD` 0.5 and `THUMB_RISE` 0.5 unchanged. They did not mention accidental fires |
-| Start and stop launcher `tools/toggle.sh` | Added 2026-12-11. The user tried it on Debian 13 with Xfce: `sh tools/toggle.sh`, the menu entry (Applications, Accessories) and a keyboard shortcut (Ctrl+Alt+Shift+M) all worked, with a popup on start and stop. The README has step by step Xfce instructions, including how to find the full path with `pwd`. Other desktops are untested |
+| Start and stop launcher `tools/toggle.sh` | Added 2026-12-11. The user tried it on Debian 13 with Xfce 4.20.1: `sh tools/toggle.sh`, the menu entry (Applications, Accessories) and a keyboard shortcut (Ctrl+Alt+Shift+M) all worked, with a popup on start and stop. The README has step by step Xfce instructions, including how to find the full path with `pwd`. Other desktops are untested |
 
 On 2026-12-08 CI had passed for that commit on `main`, and the Monday run on 2026-12-07 (which also tries the newest MediaPipe) had passed too. Both were read from the GitHub Actions page.
 
@@ -91,7 +91,7 @@ Ask the user which to do first. One at a time.
 
 1. ~~Settle right-click and drag~~ Done on 2026-12-10: the user said both felt good, so `DRAG_SPEED`, `DRAG_START` and `RIGHT_HOLD` stay as they are.
 2. ~~Page Up and Page Down~~ Done: thumbs up and down. The user tried it on 2026-12-11 and said everything works great (5.6% CPU, 235 MB).
-3. ~~Easy start and stop~~ Done: `tools/toggle.sh`. The user tried it on 2026-12-11 on Debian 13 with Xfce: terminal, menu entry and keyboard shortcut all work (3.3% to 5.5% CPU, 201 to 205 MB).
+3. ~~Easy start and stop~~ Done: `tools/toggle.sh`. The user tried it on 2026-12-11 on Debian 13 with Xfce 4.20.1: terminal, menu entry and keyboard shortcut all work (3.3% to 5.5% CPU, 201 to 205 MB).
 4. **Pinch zoom:** last, because it is the easiest to confuse with other gestures. Measure false triggers.
 5. ~~Make the finger thresholds named settings, and add a tuning guide~~ Done: `STRAIGHT`, `FOLDED`, `THUMB_AWAY`, and the README "Tuning" table. No values changed.
 
