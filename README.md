@@ -91,6 +91,11 @@ The pictures show your hand as you see it from your own side. Either hand works.
 They are drawn by `tools/gesture_images.py`, so they are easy to correct if one is
 wrong.
 
+For best results, use good lighting and keep your hand about 25 to 32 cm from the
+camera, roughly half an arm's length for an adult. Recognition is more reliable under
+those conditions. These figures come from testing, so treat them as a guide and not a
+hard limit.
+
 | Gesture | Action |
 |---|---|
 | Move index finger, thumb away | Move pointer |
@@ -202,8 +207,8 @@ last and try all the gestures afterwards.
 
 ## Troubleshooting
 
-If your hand is not detected well, improve the lighting and check the camera view
-(press q to quit):
+If your hand is not detected well, improve the lighting, keep your hand about 25 to
+32 cm from the camera, and check the camera view (press q to quit):
 
     .venv/bin/python tools/preview.py
 
