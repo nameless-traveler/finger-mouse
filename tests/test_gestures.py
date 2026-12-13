@@ -180,3 +180,137 @@ def test_thumb_page_follows_the_settings(monkeypatch):
     monkeypatch.undo()
     monkeypatch.setattr(fm, "FOLDED", 0.0)
     assert fm.thumb_page(hands.THUMBS_UP, *SIZE) == 0
+
+
+@pytest.mark.parametrize("hand, expected", [
+    (hands.PINKY_ONLY, True),
+    (hands.mirrored(hands.PINKY_ONLY), True),
+    (hands.make_hand(up=("little",), thumb_out=False), True),
+    (hands.make_hand(up=("little",), thumb=(0.40, 0.35)), True),  # thumb is ignored
+    (hands.POINTING, False),
+    (hands.FIST, False),
+    (hands.TWO_FINGERS, False),
+    (hands.OPEN_PALM, False),
+    (hands.make_hand(up=("ring", "little")), False),
+    (hands.make_hand(up=("index", "little")), False),
+    (hands.make_hand(up=("middle", "little")), False),
+], ids=["pinky", "pinky-other-hand", "pinky-thumb-tucked", "pinky-thumb-up", "pointing",
+        "fist", "two-fingers", "palm", "ring-and-pinky", "index-and-pinky",
+        "middle-and-pinky"])
+def test_pinky_only_pose(hand, expected):
+    assert fm.pinky_only(hand, *SIZE) is expected
+
+
+@pytest.mark.parametrize("hand, expected", [
+    (hands.FIST, True),
+    (hands.make_hand(up=(), thumb_out=False), True),
+    (hands.THUMBS_UP, True),  # a thumb on its own never stops a fist
+    (hands.THUMBS_DOWN, True),
+    (hands.mirrored(hands.FIST), True),
+    (hands.POINTING, False),
+    (hands.PINKY_ONLY, False),
+    (hands.OPEN_PALM, False),
+], ids=["fist", "fist-thumb-tucked", "thumbs-up", "thumbs-down", "fist-other-hand",
+        "pointing", "pinky", "palm"])
+def test_is_fist_pose(hand, expected):
+    assert fm.is_fist(hand, *SIZE) is expected
+
+
+@pytest.mark.parametrize("degrees", [-45, -20, -5, 0, 5, 20, 45])
+@pytest.mark.parametrize("flip", [False, True], ids=["one-hand", "other-hand"])
+def test_palm_tilt_is_in_degrees_towards_your_right(degrees, flip):
+    pose = hands.mirrored(hands.OPEN_PALM) if flip else hands.OPEN_PALM
+    hand = hands.tilted(pose, degrees)
+    assert fm.palm_tilt(hand, *SIZE) == pytest.approx(degrees, abs=0.01)
+
+
+def test_palm_tilt_matches_the_mirrored_pointer():
+    # Moving your hand to your right moves the picture's left, and the tilt agrees
+    right = hands.tilted(hands.OPEN_PALM, 30)
+    assert right[12].x < right[9].x  # fingertips lean to the picture's left
+    assert fm.palm_tilt(right, *SIZE) > 0
+
+
+def test_an_open_palm_is_still_an_open_palm_when_tilted():
+    for degrees in (-40, -20, 20, 40):
+        assert fm.open_palm(hands.tilted(hands.OPEN_PALM, degrees), *SIZE)
+
+
+def run_zoom(steps, **settings):
+    """Feed the zoom state machine: list of (seconds, pose) -> list of results."""
+    zoom, now, results = fm.Zoom(), 0.0, []
+    for seconds, pose in steps:
+        for _ in range(round(seconds * 30)):
+            now += 1 / 30
+            pinky, palm, fist, tilt = pose
+            results.append(zoom.update(now, pinky, palm, fist, tilt))
+    return zoom, results
+
+
+PINKY = (True, False, False, 0)
+UPRIGHT = (False, True, False, 0)
+RIGHT_TILT = (False, True, False, 35)
+LEFT_TILT = (False, True, False, -35)
+FIST_POSE = (False, False, True, 0)
+
+
+def test_zoom_state_machine_one_step_per_tilt():
+    zoom, results = run_zoom([(0.8, PINKY), (0.6, UPRIGHT), (0.5, RIGHT_TILT),
+                              (0.5, UPRIGHT), (0.5, LEFT_TILT)])
+    assert [r for r in results if r] == [fm.ZOOM_STEPS, -fm.ZOOM_STEPS]
+    assert zoom.state == "active"
+
+
+def test_zoom_steps_follow_the_setting(monkeypatch):
+    monkeypatch.setattr(fm, "ZOOM_STEPS", 3)
+    _, results = run_zoom([(0.8, PINKY), (0.6, UPRIGHT), (0.5, RIGHT_TILT)])
+    assert [r for r in results if r] == [3]
+
+
+def test_zoom_tilt_follows_the_settings(monkeypatch):
+    monkeypatch.setattr(fm, "ZOOM_TILT", 50)  # 35 degrees is no longer enough
+    _, results = run_zoom([(0.8, PINKY), (0.6, UPRIGHT), (0.5, RIGHT_TILT)])
+    assert not any(results)
+
+
+def test_a_tilt_beyond_the_far_limit_is_ignored():
+    far = (False, True, False, fm.ZOOM_FAR + 20)
+    _, results = run_zoom([(0.8, PINKY), (0.6, UPRIGHT), (0.5, far)])
+    assert not any(results)
+
+
+def test_zoom_must_be_armed_with_the_pinky_pose_first():
+    zoom, results = run_zoom([(0.6, UPRIGHT), (0.5, RIGHT_TILT)])
+    assert zoom.state == "idle" and not any(results)
+
+
+def test_a_fist_stops_zoom_and_starts_the_cooldown():
+    zoom, _ = run_zoom([(0.8, PINKY), (0.6, UPRIGHT), (0.1, FIST_POSE)])
+    assert zoom.state == "idle"
+    assert zoom.cooling(zoom.ended + fm.ZOOM_COOLDOWN / 2)
+    assert not zoom.cooling(zoom.ended + fm.ZOOM_COOLDOWN * 2)
+    _, again = run_zoom([(0.8, PINKY), (0.6, UPRIGHT), (0.1, FIST_POSE),
+                         (0.5, RIGHT_TILT)])
+    assert not any(again)
+    assert zoom.reason == "fist"
+
+
+def test_zoom_ends_by_itself_after_the_idle_time():
+    zoom, results = run_zoom([(0.8, PINKY), (0.6, UPRIGHT),
+                              (fm.ZOOM_IDLE + 1, UPRIGHT), (0.5, RIGHT_TILT)])
+    assert zoom.state == "idle" and not any(results)
+
+
+def test_zoom_wheel_always_lets_go_of_ctrl(monkeypatch):
+    sent = []
+
+    def fake_input(_screen, kind, detail=0, **_):
+        sent.append((kind, detail))
+        if kind == fm.X.ButtonPress:
+            raise RuntimeError("the X server went away")
+
+    monkeypatch.setattr(fm.xtest, "fake_input", fake_input)
+    screen = SimpleNamespace(sync=lambda: None)
+    with pytest.raises(RuntimeError):
+        fm.zoom_wheel(screen, 37, 2)
+    assert sent[-1] == (fm.X.KeyRelease, 37)

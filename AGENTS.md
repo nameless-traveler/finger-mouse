@@ -25,6 +25,7 @@ sh download_model.sh                 # first time: download the hand model
 .venv/bin/python finger_mouse.py     # run; Ctrl+C quits and prints average CPU and peak RAM
 .venv/bin/python tools/preview.py    # camera view with hand dots, for lighting problems (q quits)
 sh tools/toggle.sh                   # start the app, or stop it if it is running
+.venv/bin/python tools/gesture_images.py   # redraw docs/images/*.svg after editing the script
 uv run ruff check .                  # lint
 uv run pytest -rs                    # tests; they never move the real mouse
 FINGER_MOUSE_XTEST=1 xvfb-run -a uv run pytest -rs   # also the real-pointer test, on a virtual screen
@@ -35,10 +36,11 @@ FINGER_MOUSE_XTEST=1 xvfb-run -a uv run pytest -rs   # also the real-pointer tes
 | Path | What it is |
 |---|---|
 | `finger_mouse.py` | The whole app: settings, gesture rules, main loop |
-| `tests/` | `hands.py` makes fake hand poses; `test_gestures.py` tests the rules; `test_app.py` runs the real main loop with a fake camera, tracker and screen; `test_compat.py` runs the real model, pointer and keys; `test_launcher.py` runs `tools/toggle.sh` with a stand-in app |
+| `tests/` | `hands.py` makes fake hand poses; `test_gestures.py` tests the rules; `test_app.py` runs the real main loop with a fake camera, tracker and screen; `test_compat.py` runs the real model, pointer and keys; `test_launcher.py` runs `tools/toggle.sh` with a stand-in app; `test_docs.py` keeps `docs/images`, `tools/gesture_images.py` and the README in sync |
 | `tools/preview.py` | Troubleshooting camera view, not part of the app |
 | `tools/toggle.sh` | Start or stop the app from a shortcut or menu launcher; `--install` adds a menu entry. Plain `sh`, no extra libraries |
+| `tools/gesture_images.py` | Draws the gesture pictures in `docs/images` as SVG. Standard library only, not part of the app |
 | `.github/workflows/ci.yml` | CI on Debian 13: lint and tests on every push; newest-MediaPipe check on Mondays and by hand |
 | `download_model.sh` | Downloads `hand_landmarker.task` (not stored in Git) |
 | `pyproject.toml`, `uv.lock` | Libraries, pinned and locked; commit `uv.lock` when it changes |
-| `docs/` | Handoff notes and the patch workflow |
+| `docs/` | Handoff notes, the patch workflow, and `images/` (the gesture pictures, generated) |

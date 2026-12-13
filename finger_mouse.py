@@ -1,4 +1,4 @@
-"""Finger mouse: pointer, clicks, drag, scroll, page keys, pause. Ctrl+C to quit."""
+"""Finger mouse: pointer, clicks, drag, scroll, page keys, zoom, pause. Ctrl+C quits."""
 import math
 import shutil
 import signal
@@ -172,6 +172,130 @@ def thumb_page(hand, width, height):
     return 1 if rise > THUMB_RISE else -1 if rise < -THUMB_RISE else 0
 
 
+ZOOM = True  # False turns tilt zoom off
+ZOOM_HOLD = 0.5  # seconds to hold the pinky-only pose to start zoom
+ZOOM_TILT = 20  # degrees the open palm must lean from upright to zoom one step
+ZOOM_NEUTRAL = 10  # degrees from upright that still counts as neutral
+ZOOM_SETTLE = 0.2  # seconds at neutral before the next tilt counts
+ZOOM_FAR = 60  # beyond this lean the hand is not upright, so the tilt is ignored
+ZOOM_STEPS = 1  # mouse wheel clicks sent for each tilt
+ZOOM_GRACE = 2.5  # seconds to open the palm after the pinky, and to forgive a missing pose
+ZOOM_IDLE = 10.0  # seconds without a tilt before zoom ends by itself
+ZOOM_COOLDOWN = 0.5  # seconds after zoom ends with no pointer movement or page keys
+
+
+def pinky_only(hand, width, height):
+    """Little finger straight, index, middle and ring folded. The thumb is ignored."""
+    index, middle, ring, little = (
+        finger_reach(hand, width, height, tip) for tip in (8, 12, 16, 20))
+    return little > STRAIGHT and max(index, middle, ring) < FOLDED
+
+
+def is_fist(hand, width, height):
+    """All four fingers folded. The thumb is ignored."""
+    return all(finger_reach(hand, width, height, tip) < FOLDED
+               for tip in (8, 12, 16, 20))
+
+
+def palm_tilt(hand, width, height):
+    """How far the hand leans, in degrees: 0 upright, positive towards your right.
+
+    The camera sees you from the front, so your right is the left of the picture.
+    """
+    dx = (hand[9].x - hand[0].x) * width
+    dy = (hand[9].y - hand[0].y) * height
+    return -math.degrees(math.atan2(dx, -dy))
+
+
+class Zoom:
+    """Pinky only, then open palm, then tilt: one zoom step for each tilt.
+
+    Every tilt has to start from neutral (upright). A fist at any time stops it.
+    """
+
+    def __init__(self):
+        self.ended = -1e9
+        self.reset()
+
+    def reset(self):
+        self.reason = ""  # why zoom ended or was cancelled, for the message
+        self.state = "idle"  # idle, armed (pinky seen) or active (palm seen)
+        self.since = None  # when the pinky-only pose began
+        self.seen = None  # last time a pose of the sequence was seen
+        self.acted = None  # last tilt, or when zoom turned on
+        self.settled = None  # when the hand came back to neutral
+        self.locked = True  # must return to neutral before the next tilt
+
+    @property
+    def busy(self):
+        return self.state != "idle"
+
+    def cooling(self, now):
+        return now - self.ended < ZOOM_COOLDOWN
+
+    def stop(self, now, reason):
+        self.reset()
+        self.ended = now
+        self.reason = reason
+
+    def update(self, now, pinky, palm, fist, tilt):
+        """Return wheel steps: positive = zoom in (tilt right), negative = zoom out."""
+        if fist and self.busy:
+            self.stop(now, "fist")
+            return 0
+        if self.state == "idle":
+            if pinky:
+                if self.since is None:
+                    self.since = now
+                if now - self.since >= ZOOM_HOLD:
+                    self.state, self.seen = "armed", now
+            else:
+                self.since = None
+            return 0
+        if self.state == "armed":
+            if palm:
+                self.state, self.seen, self.acted = "active", now, now
+            elif pinky:
+                self.seen = now
+            elif now - self.seen > ZOOM_GRACE:
+                self.reset()
+                self.reason = f"no open palm within {ZOOM_GRACE:g} s"
+            return 0
+        if not palm:  # active, but the palm is not open right now
+            if now - self.seen > ZOOM_GRACE:
+                self.stop(now, f"open palm not seen for {ZOOM_GRACE:g} s")
+            return 0
+        self.seen = now
+        if now - self.acted > ZOOM_IDLE:
+            self.stop(now, f"no tilt for {ZOOM_IDLE:g} s")
+            return 0
+        if abs(tilt) < ZOOM_NEUTRAL:
+            if self.settled is None:
+                self.settled = now
+            if now - self.settled >= ZOOM_SETTLE:
+                self.locked = False
+            return 0
+        self.settled = None
+        if abs(tilt) >= ZOOM_TILT and abs(tilt) <= ZOOM_FAR and not self.locked:
+            self.locked = True
+            self.acted = now
+            return ZOOM_STEPS if tilt > 0 else -ZOOM_STEPS
+        return 0
+
+
+def zoom_wheel(screen, ctrl, steps):
+    """Ctrl plus mouse wheel, which zooms in most apps. Ctrl is always let go."""
+    button = 4 if steps > 0 else 5  # wheel up zooms in
+    xtest.fake_input(screen, X.KeyPress, ctrl)
+    try:
+        for _ in range(abs(steps)):
+            xtest.fake_input(screen, X.ButtonPress, button)
+            xtest.fake_input(screen, X.ButtonRelease, button)
+    finally:
+        xtest.fake_input(screen, X.KeyRelease, ctrl)
+        screen.sync()
+
+
 def hand_point(hand, size):
     """A knuckle's position in screen pixels. It barely moves when you pinch."""
     return ((1 - hand[9].x) * size.width / (RIGHT - LEFT),
@@ -237,6 +361,14 @@ def main():
     right = HoldToggle(RIGHT_HOLD)
     drag = Drag()
     page_up, page_down = HoldToggle(PAGE_HOLD), HoldToggle(PAGE_HOLD)
+    zoom = Zoom()
+    ctrl = screen.keysym_to_keycode(XK.string_to_keysym("Control_L"))
+
+    def zoom_note(before, reason):  # tell the user why zoom ended
+        if before == "active":
+            notify(f"Zoom off ({reason})")
+        elif before == "armed":
+            notify(f"Zoom start cancelled ({reason})")
     page_keys = {1: screen.keysym_to_keycode(XK.string_to_keysym("Prior")),
                  -1: screen.keysym_to_keycode(XK.string_to_keysym("Next"))}
 
@@ -278,12 +410,43 @@ def main():
                         pinch.reset()
                         scroll.reset()
                         toggle.reset()
+                    if zoom.busy and now - last_seen > ZOOM_GRACE:
+                        zoom_note(zoom.state, f"hand not seen for {ZOOM_GRACE:g} s")
+                        zoom.reset()
                     continue
                 last_seen = now
                 hand = result.hand_landmarks[0]
                 ratio = pinch_ratio(hand, frame.shape[1], frame.shape[0])
                 palm = ratio > RELEASE and open_palm(
                     hand, frame.shape[1], frame.shape[0])
+                if ZOOM and not paused and pinch.since is None:
+                    w, h = frame.shape[1], frame.shape[0]
+                    before = zoom.state
+                    pinky = pinky_only(hand, w, h)
+                    steps = zoom.update(now, pinky, palm, is_fist(hand, w, h),
+                                        palm_tilt(hand, w, h))
+                    if zoom.state != before:
+                        if zoom.state == "armed":
+                            notify("Zoom: pinky seen, now open your palm")
+                        elif zoom.state == "active":
+                            notify("Zoom on: tilt right = zoom in, left = zoom out")
+                        else:
+                            zoom_note(before, zoom.reason)
+                    if pinky or zoom.busy:  # zoom poses: keep the pointer still
+                        drop()
+                        right.reset()
+                        page_up.reset()
+                        page_down.reset()
+                        toggle.reset()
+                        pinch.reset()
+                        scroll.reset()
+                        hold_until = now + 0.3
+                        if steps:
+                            zoom_wheel(screen, ctrl, steps)
+                            print("Zoom in" if steps > 0 else "Zoom out")
+                        continue
+                if zoom.cooling(now):  # just left zoom: no jumps, no page keys
+                    hold_until = max(hold_until, zoom.ended + ZOOM_COOLDOWN)
                 if toggle.update(palm, now):
                     paused = not paused
                     position = None
@@ -297,7 +460,7 @@ def main():
                     scroll.reset()
                     hold_until = now + 0.3
                     continue
-                page = pinch.since is None and thumb_page(
+                page = pinch.since is None and not zoom.cooling(now) and thumb_page(
                     hand, frame.shape[1], frame.shape[0])
                 fire_up = page_up.update(page == 1, now)
                 fire_down = page_down.update(page == -1, now)
