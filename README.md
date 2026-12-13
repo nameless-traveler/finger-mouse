@@ -87,9 +87,13 @@ The quotes keep it working if a folder name has spaces in it.
 
 ## Gestures
 
+The pictures show your hand as you see it from your own side. Either hand works.
+They are drawn by `tools/gesture_images.py`, so they are easy to correct if one is
+wrong.
+
 | Gesture | Action |
 |---|---|
-| Move index finger | Move pointer |
+| Move index finger, thumb away | Move pointer |
 | Quick thumb-index pinch | Left click (twice for double click) |
 | Index and middle fingers up, move hand | Scroll |
 | Open palm for 1 second | Pause or resume |
@@ -97,14 +101,65 @@ The quotes keep it working if a folder name has spaces in it.
 | Pinch, hold for 0.7 seconds, then move your hand | Drag (open to drop) |
 | Fist with the thumb straight up, for half a second | Page Up |
 | Fist with the thumb straight down, for half a second | Page Down |
+| Pinky up, then open palm, then lean your hand | Zoom (see below) |
 
-Page Up and Page Down are key presses, so they go to the window that has focus
-(click it first), not to the window under the pointer like scrolling. Hold the
-thumb pose once per press: lower your hand and do it again for another page.
+### Pointer and clicks: thumb and index finger
+
+The app watches the gap between your thumb tip and your index fingertip. It measures
+the gap against the size of your hand, so the distances here are rough.
+
+| Move | Hold still | Click | Drag and drop |
+|:-:|:-:|:-:|:-:|
+| <img src="docs/images/move.svg" width="170" alt="Index finger up, thumb far away"> | <img src="docs/images/hold-still.svg" width="170" alt="Thumb a little closer to the index finger"> | <img src="docs/images/click.svg" width="170" alt="Thumb and index finger touching"> | <img src="docs/images/drag.svg" width="170" alt="Thumb and index touching, hand moving"> |
+| Thumb away from the index finger. The pointer follows the fingertip. | Thumb comes closer (about 3.5 cm). The pointer stops moving, so the click does not push it. | Touch (1 cm or less) and let go quickly. Twice quickly is a double click. | Touch, hold for 0.7 seconds, then move your hand. Open your fingers to drop. |
 
 Holding a pinch without moving, then opening it, does nothing.
 If hand tracking is lost or you pause during a drag, the item is dropped
 where the pointer is.
+
+### Scroll, right click, pause and page keys
+
+| Scroll | Right click | Pause or resume | Page Up | Page Down |
+|:-:|:-:|:-:|:-:|:-:|
+| <img src="docs/images/scroll.svg" width="140" alt="Index and middle fingers up"> | <img src="docs/images/right-click.svg" width="140" alt="Three fingers up"> | <img src="docs/images/pause.svg" width="140" alt="Open palm"> | <img src="docs/images/page-up.svg" width="140" alt="Fist with thumb up"> | <img src="docs/images/page-down.svg" width="140" alt="Fist with thumb down"> |
+
+- **Scroll:** move your hand up or down. In testing, the two fingers were recognised
+  better when tilted slightly towards the screen.
+- **Page Up and Page Down** are key presses, so they go to the window that has focus
+  (click it first), not to the window under the pointer like scrolling. Hold the
+  thumb pose once per press: lower your hand and do it again for another page.
+
+### Zoom: pinky, open palm, lean
+
+Zoom sends Ctrl plus the mouse wheel to the window under the pointer, so it works in
+browsers and other apps that zoom that way, not in every app. The app prints a
+message at every step, so you always know where you are.
+
+| 1. Pinky up | Not like this | 2. Open palm | 3. Lean right | 3. Lean left | 4. Fist |
+|:-:|:-:|:-:|:-:|:-:|:-:|
+| <img src="docs/images/zoom-1-pinky.svg" width="125" alt="Only the little finger up, thumb out"> | <img src="docs/images/zoom-1-thumb-tucked.svg" width="125" alt="Little finger up but thumb tucked in"> | <img src="docs/images/zoom-2-open-palm.svg" width="125" alt="Open palm, upright"> | <img src="docs/images/zoom-3-tilt-in.svg" width="125" alt="Open palm leaning right"> | <img src="docs/images/zoom-3-tilt-out.svg" width="125" alt="Open palm leaning left"> | <img src="docs/images/zoom-4-fist.svg" width="125" alt="Fist"> |
+
+1. **Pinky up.** Raise only the little finger, straight up, and curl the index,
+   middle and ring fingers in. **Keep your thumb out, not tucked in.** A tucked thumb
+   touches the folded index finger, and the app can read that as a pinch, so you get
+   a click or a drag instead of zoom. Hold for half a second. You see "Zoom: pinky
+   seen, now open your palm".
+2. **Open palm.** Within 2.5 seconds, open your hand fully, fingers up and spread,
+   palm to the screen. You see "Zoom on". Upright, with the fingers pointing straight
+   up, is neutral. An open palm is also the pause gesture, but after step 1 the app
+   treats it as zoom.
+3. **Lean.** Keep the palm facing the screen and lean the top of your hand sideways
+   by about 20 degrees or more, like a slow wave. Leaning to your right zooms in and
+   leaning to your left zooms out. Each lean is one zoom step. Holding the lean does
+   nothing: come back to upright for a moment before the next one.
+4. **Fist.** Make a fist at any time to stop. Zoom also stops by itself if the open
+   palm is gone for 2.5 seconds, your hand leaves the camera for 2.5 seconds, or you
+   do not lean for 10 seconds. The message says which one happened.
+
+For half a second after zoom ends the pointer stays still and Page Up and Page Down
+are ignored, so closing your fist does not trigger them. To turn zoom off completely:
+
+    sed -i 's/^ZOOM = True/ZOOM = False/' finger_mouse.py
 
 Settings are at the top of `finger_mouse.py`. See Tuning below.
 
@@ -127,6 +182,11 @@ Change one value at a time, then run the app again. For example, to slow the dra
 | Scroll starts by accident | Raise `SCROLL_DELAY` |
 | Pause or resume fires by accident | Raise `PAUSE_HOLD` |
 | Right click fires by accident | Raise `RIGHT_HOLD` |
+| Zoom starts by accident while pointing | Raise `ZOOM_HOLD`, or set `ZOOM = False` |
+| Zoom turns off too soon, or there is too little time to open the palm | Raise `ZOOM_GRACE` |
+| Zoom needs a big lean | Lower `ZOOM_TILT` |
+| Zoom happens by accident when the hand sways | Raise `ZOOM_TILT` or `ZOOM_SETTLE` |
+| One lean zooms too little | Raise `ZOOM_STEPS` (mouse wheel clicks per lean) |
 | Page Up or Down fires by accident | Raise `PAGE_HOLD` or `THUMB_RISE` |
 | Thumbs up or down is not noticed | Lower `THUMB_RISE`, and fold all four fingers firmly |
 | Drag starts by accident | Raise `DRAG_START` |

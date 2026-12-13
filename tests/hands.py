@@ -1,4 +1,5 @@
 """Made-up hand poses for tests, using MediaPipe's 21 landmark numbers."""
+import math
 from types import SimpleNamespace
 
 # name: (base landmark, middle joint, tip, x position)
@@ -28,3 +29,26 @@ OPEN_PALM = make_hand(up=tuple(FINGERS))
 FIST = make_hand(up=())
 THUMBS_UP = make_hand(up=(), thumb=(0.40, 0.35))
 THUMBS_DOWN = make_hand(up=(), thumb=(0.40, 0.85))
+PINKY_ONLY = make_hand(up=("little",))
+
+
+def tilted(hand, degrees, size=(640, 480)):
+    """The hand leaning `degrees` towards the user's right (negative = left).
+
+    The camera sees the user from the front, so the user's right is the picture's left.
+    """
+    width, height = size
+    angle = math.radians(degrees)
+    wrist = hand[0]
+    leaned = []
+    for point in hand:
+        dx, dy = (point.x - wrist.x) * width, (point.y - wrist.y) * height
+        x = dx * math.cos(angle) + dy * math.sin(angle)
+        y = -dx * math.sin(angle) + dy * math.cos(angle)
+        leaned.append(SimpleNamespace(x=wrist.x + x / width, y=wrist.y + y / height))
+    return leaned
+
+
+def mirrored(hand):
+    """The same pose on the other hand (left and right swapped)."""
+    return [SimpleNamespace(x=1 - point.x, y=point.y) for point in hand]

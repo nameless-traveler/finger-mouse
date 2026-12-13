@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="240" height="360" viewBox="0 0 240 360" font-family="Segoe UI, Helvetica, Arial, sans-serif" role="img" aria-label="Right click. Index, middle and ring up, little finger folded. Hold for 0.5 s.">
+<defs><marker id="head" markerWidth="5" markerHeight="5" refX="3" refY="2.5" orient="auto"><path d="M0 0 L5 2.5 L0 5 Z" fill="#1f6feb"/></marker></defs>
+<rect x="1" y="1" width="238" height="358" rx="14" fill="#f6f8fa" stroke="#d0d7de" stroke-width="2"/>
+<text x="120" y="30" font-size="18" font-weight="600" fill="#24292f" text-anchor="middle">Right click</text>
+<g transform="translate(0 40)">
+<line x1="120" y1="230" x2="120" y2="206" stroke="#4a3426" stroke-width="57" stroke-linecap="round"/>
+<g><rect x="78" y="126" width="84" height="72" rx="22" fill="#4a3426" stroke="#4a3426" stroke-width="5"/><line x1="93" y1="132" x2="93" y2="54" stroke="#4a3426" stroke-width="22" stroke-linecap="round"/><line x1="111" y1="132" x2="111" y2="44" stroke="#4a3426" stroke-width="22" stroke-linecap="round"/><line x1="129" y1="132" x2="129" y2="52" stroke="#4a3426" stroke-width="22" stroke-linecap="round"/><line x1="147" y1="135" x2="147" y2="135" stroke="#4a3426" stroke-width="23" stroke-linecap="round"/></g>
+<line x1="120" y1="230" x2="120" y2="206" stroke="#f4c9a6" stroke-width="52" stroke-linecap="round"/>
+<g><rect x="78" y="126" width="84" height="72" rx="22" fill="#f4c9a6" stroke="#f4c9a6" stroke-width="0"/><line x1="93" y1="132" x2="93" y2="54" stroke="#f4c9a6" stroke-width="17" stroke-linecap="round"/><line x1="111" y1="132" x2="111" y2="44" stroke="#f4c9a6" stroke-width="17" stroke-linecap="round"/><line x1="129" y1="132" x2="129" y2="52" stroke="#f4c9a6" stroke-width="17" stroke-linecap="round"/><line x1="147" y1="135" x2="147" y2="135" stroke="#f4c9a6" stroke-width="18" stroke-linecap="round"/><line x1="147" y1="141" x2="147" y2="153" stroke="#4a3426" stroke-width="19" stroke-linecap="round"/><line x1="147" y1="141" x2="147" y2="153" stroke="#f4c9a6" stroke-width="15" stroke-linecap="round"/><line x1="90" y1="174" x2="126" y2="168" stroke="#4a3426" stroke-width="21" stroke-linecap="round"/><line x1="90" y1="174" x2="126" y2="168" stroke="#f4c9a6" stroke-width="17" stroke-linecap="round"/></g>
+<text x="200" y="80" font-size="16" font-weight="600" fill="#bc4c00" text-anchor="middle">0.5 s</text>
+</g>
+<text x="120" y="322" font-size="13" font-weight="400" fill="#24292f" text-anchor="middle">Index, middle and ring up, little</text><text x="120" y="342" font-size="13" font-weight="400" fill="#24292f" text-anchor="middle">finger folded. Hold for 0.5 s.</text>
+</svg>

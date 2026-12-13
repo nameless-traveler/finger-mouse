@@ -9,6 +9,8 @@ from mediapipe.tasks.python import BaseOptions, vision
 from Xlib import XK, X, display
 from Xlib.ext import xtest
 
+import finger_mouse as fm
+
 MODEL = Path(__file__).resolve().parent.parent / "hand_landmarker.task"
 
 
@@ -65,5 +67,37 @@ def test_x11_page_keys_reach_the_focused_window():
             if event.type == X.KeyPress:
                 got.append(screen.keycode_to_keysym(event.detail, 0))
         assert got == wanted
+    finally:
+        screen.close()
+
+
+@pytest.mark.skipif(os.environ.get("FINGER_MOUSE_XTEST") != "1",
+                    reason="uses the real X server, so it only runs in CI")
+@pytest.mark.parametrize("steps, button", [(2, 4), (-3, 5)], ids=["in", "out"])
+def test_x11_zoom_is_ctrl_plus_wheel_and_ctrl_is_released(steps, button):
+    screen = display.Display()
+    try:
+        root = screen.screen().root
+        window = root.create_window(0, 0, 100, 100, 0, screen.screen().root_depth,
+                                    event_mask=X.ButtonPressMask | X.ButtonReleaseMask)
+        window.map()
+        screen.sync()
+        xtest.fake_input(screen, X.MotionNotify, x=50, y=50)
+        ctrl = screen.keysym_to_keycode(XK.string_to_keysym("Control_L"))
+        fm.zoom_wheel(screen, ctrl, steps)
+        screen.sync()
+        presses = []
+        while screen.pending_events():
+            event = screen.next_event()
+            if event.type == X.ButtonPress:
+                presses.append((event.detail, bool(event.state & X.ControlMask)))
+        assert presses == [(button, True)] * abs(steps)
+        # Ctrl is let go again, so the next wheel step has no modifier
+        xtest.fake_input(screen, X.ButtonPress, 4)
+        xtest.fake_input(screen, X.ButtonRelease, 4)
+        screen.sync()
+        after = [e for e in (screen.next_event() for _ in range(screen.pending_events()))
+                 if e.type == X.ButtonPress]
+        assert [(e.detail, bool(e.state & X.ControlMask)) for e in after] == [(4, False)]
     finally:
         screen.close()

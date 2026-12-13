@@ -274,3 +274,247 @@ def test_pausing_restarts_the_page_hold(monkeypatch):
     script = [READY, (short, hands.THUMBS_UP), HOLD_PALM, READY, HOLD_PALM,
               (short, hands.THUMBS_UP), READY]
     assert buttons(run_app(monkeypatch, script)) == []
+
+
+CTRL = XK.string_to_keysym("Control_L")
+ARM = (fm.ZOOM_HOLD + 0.3, hands.PINKY_ONLY)
+
+
+def palm_at(degrees):
+    return hands.tilted(hands.OPEN_PALM, degrees)
+
+
+NEUTRAL = (fm.ZOOM_SETTLE + 0.5, palm_at(0))
+RIGHT = (0.4, palm_at(fm.ZOOM_TILT * 1.6))
+LEFT = (0.4, palm_at(-fm.ZOOM_TILT * 1.6))
+STARTED = [READY, ARM, NEUTRAL]  # zoom is on and the hand is at neutral
+
+
+def zoom_keys(button, clicks=None):
+    clicks = fm.ZOOM_STEPS if clicks is None else clicks
+    wheel = [(X.ButtonPress, button), (X.ButtonRelease, button)] * clicks
+    return [(X.KeyPress, CTRL), *wheel, (X.KeyRelease, CTRL)]
+
+
+def zoom_events(events):
+    return [e for e in buttons(events) if e[0] != X.MotionNotify]
+
+
+def test_tilt_right_zooms_in(monkeypatch):
+    events = run_app(monkeypatch, [*STARTED, RIGHT])
+    assert zoom_events(events) == zoom_keys(4)
+
+
+def test_tilt_left_zooms_out(monkeypatch):
+    events = run_app(monkeypatch, [*STARTED, LEFT])
+    assert zoom_events(events) == zoom_keys(5)
+
+
+def test_it_works_the_same_with_the_other_hand(monkeypatch):
+    def left_palm(degrees):  # the mirrored pose, leaning the same way as you see it
+        return hands.tilted(hands.mirrored(hands.OPEN_PALM), degrees)
+    lean = fm.ZOOM_TILT * 1.6
+    script = [
+        (0.8, hands.mirrored(hands.POINTING)),
+        (ARM[0], hands.mirrored(hands.PINKY_ONLY)),
+        (NEUTRAL[0], left_palm(0)), (0.4, left_palm(lean)),
+        (NEUTRAL[0], left_palm(0)), (0.4, left_palm(-lean)),
+    ]
+    events = run_app(monkeypatch, script)
+    assert zoom_events(events) == zoom_keys(4) + zoom_keys(5)
+
+
+def test_holding_a_tilt_zooms_only_once(monkeypatch):
+    events = run_app(monkeypatch, [*STARTED, (3.0, RIGHT[1])])
+    assert zoom_events(events) == zoom_keys(4)
+
+
+def test_returning_to_neutral_allows_the_next_zoom(monkeypatch):
+    events = run_app(monkeypatch, [*STARTED, RIGHT, NEUTRAL, RIGHT, NEUTRAL, LEFT])
+    assert zoom_events(events) == zoom_keys(4) * 2 + zoom_keys(5)
+
+
+def test_passing_through_neutral_quickly_does_not_count(monkeypatch):
+    brief = (fm.ZOOM_SETTLE / 3, palm_at(0))
+    events = run_app(monkeypatch, [*STARTED, RIGHT, brief, RIGHT, brief, LEFT])
+    assert zoom_events(events) == zoom_keys(4)
+
+
+def test_a_swing_to_the_other_side_needs_neutral_first(monkeypatch):
+    events = run_app(monkeypatch, [*STARTED, RIGHT, LEFT, RIGHT])
+    assert zoom_events(events) == zoom_keys(4)
+
+
+def test_starting_zoom_while_tilted_waits_for_neutral(monkeypatch):
+    tilted = (1.0, palm_at(fm.ZOOM_TILT * 1.6))
+    events = run_app(monkeypatch, [READY, ARM, tilted])
+    assert zoom_events(events) == []
+    events = run_app(monkeypatch, [READY, ARM, tilted, NEUTRAL, RIGHT])
+    assert zoom_events(events) == zoom_keys(4)
+
+
+def test_a_small_lean_is_not_a_tilt(monkeypatch):
+    lean = (0.6, palm_at((fm.ZOOM_NEUTRAL + fm.ZOOM_TILT) / 2))
+    assert zoom_events(run_app(monkeypatch, [*STARTED, lean])) == []
+
+
+def test_zoom_steps_follow_the_setting(monkeypatch):
+    monkeypatch.setattr(fm, "ZOOM_STEPS", 3)
+    events = run_app(monkeypatch, [*STARTED, RIGHT])
+    assert zoom_events(events) == zoom_keys(4, 3)
+
+
+@pytest.mark.parametrize("script", [
+    [READY, (fm.ZOOM_HOLD / 2, hands.PINKY_ONLY), NEUTRAL, RIGHT],
+    [READY, ARM, (fm.ZOOM_GRACE + 0.6, hands.POINTING), NEUTRAL, RIGHT],
+    [READY, NEUTRAL, RIGHT],
+    [READY, (0.3, hands.PINKY_ONLY), (0.3, hands.POINTING),
+     (0.3, hands.PINKY_ONLY), NEUTRAL, RIGHT],
+], ids=["pinky-too-short", "palm-too-late", "no-pinky", "pinky-broken-off"])
+def test_zoom_needs_a_proper_start(monkeypatch, script):
+    assert zoom_events(run_app(monkeypatch, script)) == []
+
+
+def test_a_short_gap_between_pinky_and_palm_is_forgiven(monkeypatch):
+    gap = (fm.ZOOM_GRACE / 2, hands.POINTING)
+    events = run_app(monkeypatch, [READY, ARM, gap, NEUTRAL, RIGHT])
+    assert zoom_events(events) == zoom_keys(4)
+
+
+@pytest.mark.parametrize("stop", [FIST := (0.3, hands.FIST),
+                                  (0.3, hands.make_hand(up=(), thumb_out=False)),
+                                  (0.3, hands.THUMBS_UP)],
+                         ids=["fist", "fist-thumb-tucked", "fist-thumb-up"])
+def test_a_fist_stops_zoom(monkeypatch, stop):
+    events = run_app(monkeypatch, [*STARTED, stop, NEUTRAL, RIGHT])
+    assert zoom_events(events) == []
+
+
+def test_a_fist_stops_zoom_while_it_is_still_starting(monkeypatch):
+    script = [READY, ARM, (0.3, hands.FIST), NEUTRAL, RIGHT]
+    assert zoom_events(run_app(monkeypatch, script)) == []
+
+
+def test_zoom_ends_after_the_idle_time(monkeypatch):
+    script = [*STARTED, (fm.ZOOM_IDLE + 0.5, palm_at(0)), (0.4, RIGHT[1])]
+    assert zoom_events(run_app(monkeypatch, script)) == []
+
+
+def test_losing_the_hand_for_long_ends_zoom(monkeypatch):
+    script = [*STARTED, (fm.ZOOM_GRACE + 0.4, None), NEUTRAL, RIGHT]
+    assert zoom_events(run_app(monkeypatch, script)) == []
+
+
+def test_losing_the_hand_for_a_moment_is_forgiven(monkeypatch):
+    # The tracker can drop a leaning hand for a moment
+    script = [*STARTED, (fm.ZOOM_GRACE / 2, None), NEUTRAL, RIGHT]
+    assert zoom_events(run_app(monkeypatch, script)) == zoom_keys(4)
+
+
+def test_zoom_is_off_when_the_setting_is_off(monkeypatch):
+    monkeypatch.setattr(fm, "ZOOM", False)
+    assert zoom_events(run_app(monkeypatch, [*STARTED, RIGHT])) == []
+
+
+def test_zoom_does_nothing_while_paused(monkeypatch):
+    events = run_app(monkeypatch, [READY, HOLD_PALM, ARM, NEUTRAL, RIGHT])
+    assert zoom_events(events) == []
+
+
+def test_the_open_palm_inside_zoom_does_not_pause(monkeypatch):
+    # The palm is held longer than PAUSE_HOLD, yet the tilt after it still zooms
+    script = [READY, ARM, (fm.PAUSE_HOLD + 1.0, palm_at(0)), RIGHT]
+    assert zoom_events(run_app(monkeypatch, script)) == [*zoom_keys(4)]
+
+
+def test_pause_still_works_after_zoom_ends(monkeypatch):
+    script = [*STARTED, (0.3, hands.FIST), (0.6, hands.POINTING), HOLD_PALM,
+              ARM, NEUTRAL, RIGHT]
+    assert zoom_events(run_app(monkeypatch, script)) == []  # paused: no zoom
+
+
+def test_pointer_stays_still_through_zoom_and_just_after(monkeypatch):
+    def moved(item):
+        seconds, hand = item
+        return seconds, hands.make_hand(dx=0.1) if hand is hands.POINTING else (
+            [type(p)(x=p.x + 0.1, y=p.y) for p in hand])
+    script = [READY, moved(ARM), moved(NEUTRAL), moved(RIGHT),
+              moved((0.3, hands.FIST)), moved((0.2, hands.POINTING))]
+    events = run_app(monkeypatch, script)
+    assert len(set(positions(events))) == 1
+    assert zoom_events(events) == zoom_keys(4)
+
+
+def test_zoom_pose_from_the_start_does_not_move_the_pointer(monkeypatch):
+    events = run_app(monkeypatch, [ARM, NEUTRAL, RIGHT])
+    assert positions(events) == []
+    assert zoom_events(events) == zoom_keys(4)
+
+
+def test_closing_the_fist_does_not_send_page_keys(monkeypatch):
+    # The thumb may point up while the hand closes. Page keys wait for the cooldown
+    script = [*STARTED, (fm.PAGE_HOLD + 0.2, hands.THUMBS_UP)]
+    events = run_app(monkeypatch, script)
+    assert [e for e in buttons(events) if e[1] in (PAGE_UP, PAGE_DOWN)] == []
+
+
+def test_thumbs_up_still_sends_page_up_long_after_zoom(monkeypatch):
+    script = [*STARTED, (0.3, hands.FIST), (fm.ZOOM_COOLDOWN + 0.5, hands.POINTING),
+              (fm.PAGE_HOLD + 0.4, hands.THUMBS_UP)]
+    events = run_app(monkeypatch, script)
+    assert [e for e in buttons(events) if e[1] == PAGE_UP] == PAGE_UP_KEY
+
+
+def test_quick_click_still_works_with_zoom_on(monkeypatch):
+    events = run_app(monkeypatch, [READY, QUICK, (0.3, hands.POINTING)])
+    assert buttons(events) == [LEFT_DOWN, LEFT_UP]
+
+
+def test_zoom_ends_when_the_palm_stays_away_too_long(monkeypatch):
+    away = (fm.ZOOM_GRACE + 0.6, hands.POINTING)
+    events = run_app(monkeypatch, [*STARTED, away, NEUTRAL, RIGHT])
+    assert zoom_events(events) == []
+
+
+def test_a_short_moment_without_the_palm_is_forgiven(monkeypatch):
+    short = (fm.ZOOM_GRACE / 2, hands.POINTING)
+    events = run_app(monkeypatch, [*STARTED, short, NEUTRAL, RIGHT])
+    assert zoom_events(events) == zoom_keys(4)
+
+
+def test_pointer_stays_still_when_a_zoom_start_times_out(monkeypatch):
+    moved = (fm.ZOOM_GRACE + 0.25, hands.make_hand(dx=0.1))
+    events = run_app(monkeypatch, [READY, ARM, moved])
+    assert len(set(positions(events))) == 1
+
+
+def messages(capsys):
+    return [line for line in capsys.readouterr().out.splitlines()
+            if line.startswith("Zoom")]
+
+
+def test_every_zoom_step_is_announced(monkeypatch, capsys):
+    run_app(monkeypatch, [*STARTED, RIGHT, NEUTRAL, LEFT, (0.3, hands.FIST)])
+    assert messages(capsys) == [
+        "Zoom: pinky seen, now open your palm",
+        "Zoom on: tilt right = zoom in, left = zoom out",
+        "Zoom in",
+        "Zoom out",
+        "Zoom off (fist)",
+    ]
+
+
+@pytest.mark.parametrize("script, expected", [
+    ([READY, ARM, (fm.ZOOM_GRACE + 0.6, hands.POINTING)],
+     f"Zoom start cancelled (no open palm within {fm.ZOOM_GRACE:g} s)"),
+    ([READY, ARM, (0.3, hands.FIST)], "Zoom start cancelled (fist)"),
+    ([*STARTED, (fm.ZOOM_GRACE + 0.6, hands.POINTING)],
+     f"Zoom off (open palm not seen for {fm.ZOOM_GRACE:g} s)"),
+    ([*STARTED, (fm.ZOOM_GRACE + 0.4, None)],
+     f"Zoom off (hand not seen for {fm.ZOOM_GRACE:g} s)"),
+    ([*STARTED, (fm.ZOOM_IDLE + 0.5, palm_at(0))],
+     f"Zoom off (no tilt for {fm.ZOOM_IDLE:g} s)"),
+], ids=["no-palm", "fist-while-starting", "palm-away", "hand-lost", "idle"])
+def test_zoom_says_why_it_ended(monkeypatch, capsys, script, expected):
+    run_app(monkeypatch, script)
+    assert expected in messages(capsys)

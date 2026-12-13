@@ -27,6 +27,15 @@ Work in a scratch clone of GitHub `main`, never in the user's folder.
 4. Change `uv.lock` only when the dependencies change.
 5. If the user wants changes after trying a patch, add a **new commit** on the same scratch branch and hand over only that new patch. Do not rewrite commits the user may already have applied.
 
+## Gestures that need real hands: two steps
+
+Fake hands cannot tell whether a gesture is comfortable or reliable, so for these the user tries the code before anything is committed.
+
+1. **Test diff.** Hand over only the code and tests as a plain `.diff` made with `git diff` (use `git add -N` first for new files), named like `0005-test-<name>.diff`. A `.diff` cannot be applied with `git am` by accident. The user runs `git apply --check` then `git apply` on a clean `main`, tries it, and reports `Average CPU`, `Peak RAM`, what worked and any values they changed. To undo: `git restore .`, or `git apply -R` with the same file. If a feature fails, send a new diff with a new name (`-v2`) and tell them to undo the old one first.
+2. **Final patch.** Build one commit from the working tree with the feature, the user's tweaks, the docs, the measured numbers in `docs/HANDOFF.md` and the settings they chose. Hand it over as a normal `.patch`. The user stashes the test changes first (`git stash`, or `git stash -u` if the diff added new files), then follows the usual commands, then runs `git stash drop`. `git am` refuses to apply on top of uncommitted changes, so the final patch has to hold everything, not just the difference.
+
+Check that both files apply on a clean clone of the current `main` before handing them over.
+
 ## Making the patch files
 
 ```
