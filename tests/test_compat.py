@@ -101,3 +101,39 @@ def test_x11_zoom_is_ctrl_plus_wheel_and_ctrl_is_released(steps, button):
         assert [(e.detail, bool(e.state & X.ControlMask)) for e in after] == [(4, False)]
     finally:
         screen.close()
+
+
+@pytest.mark.skipif(os.environ.get("FINGER_MOUSE_XTEST") != "1",
+                    reason="uses the real X server, so it only runs in CI")
+def test_x11_back_and_forward_are_alt_plus_arrow_and_alt_is_released():
+    screen = display.Display()
+    try:
+        root = screen.screen().root
+        window = root.create_window(0, 0, 100, 100, 0, screen.screen().root_depth,
+                                    event_mask=X.KeyPressMask | X.KeyReleaseMask)
+        window.map()
+        screen.sync()
+        screen.set_input_focus(window, X.RevertToParent, X.CurrentTime)
+        alt = screen.keysym_to_keycode(XK.string_to_keysym("Alt_L"))
+        left = screen.keysym_to_keycode(XK.string_to_keysym("Left"))
+        right = screen.keysym_to_keycode(XK.string_to_keysym("Right"))
+        fm.press_with_alt(screen, alt, left)
+        fm.press_with_alt(screen, alt, right)
+        screen.sync()
+        keys = []
+        while screen.pending_events():
+            event = screen.next_event()
+            if event.type in (X.KeyPress, X.KeyRelease):  # skip focus and other events
+                keys.append((event.type, event.detail))
+        assert keys == [
+            (X.KeyPress, alt), (X.KeyPress, left), (X.KeyRelease, left),
+            (X.KeyRelease, alt), (X.KeyPress, alt), (X.KeyPress, right),
+            (X.KeyRelease, right), (X.KeyRelease, alt)]
+        # The arrow key is pressed while Alt is held down
+        fm.press_with_alt(screen, alt, left)
+        screen.sync()
+        arrow = [e for e in (screen.next_event() for _ in range(screen.pending_events()))
+                 if e.type == X.KeyPress and e.detail == left]
+        assert arrow and arrow[0].state & X.Mod1Mask
+    finally:
+        screen.close()

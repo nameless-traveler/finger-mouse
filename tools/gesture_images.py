@@ -76,6 +76,10 @@ def hand(up=(), thumb="tucked", index_to_thumb=False, lean=0):
         parts.append(capsule(bx + 4, by - 6, 68, 92, 18))
     elif thumb == "tucked":
         bars.append(capsule(bx + 6, by - 4, 126, 168, 17))
+    elif thumb == "side_left":  # the thumb points out to the left of the picture
+        parts.append(capsule(bx, by - 2, 24, 166, 18))
+    elif thumb == "side_right":  # ... and to the right, from the other side of the palm
+        parts.append(capsule(156, by - 2, 216, 166, 18))
     dark = f'{palm} fill="{OUTLINE}" stroke="{OUTLINE}" stroke-width="5"/>'
     dark += "".join(draw(part, OUTLINE, 5) for part in parts)
     skin = f'{palm} fill="{SKIN}" stroke="{SKIN}" stroke-width="0"/>'
@@ -204,6 +208,14 @@ GESTURES = {
     "page-down": lambda: card(
         "Page Down", ["Fist with the thumb straight down.", "Hold for 0.5 s."],
         hand(up=(), thumb="up"), arrow(206, 168, 206, 228), flip=True),
+    "back": lambda: card(
+        "Back", ["Fist, thumb out to your left.", "Hold for 0.5 s (Alt+Left)."],
+        hand(up=(), thumb="side_left"),
+        arrow(150, 84, 50, 84) + label(100, 66, "back", ACCENT, 15)),
+    "forward": lambda: card(
+        "Forward", ["Fist, thumb out to your right.", "Hold for 0.5 s (Alt+Right)."],
+        hand(up=(), thumb="side_right"),
+        arrow(90, 84, 190, 84) + label(140, 66, "forward", ACCENT, 15)),
     "zoom-1-pinky": lambda: card(
         "Zoom 1: pinky up", ["Only the little finger up.", "The thumb can be out or tucked."],
         hand(up=("little",), thumb="out"), mark(True)),

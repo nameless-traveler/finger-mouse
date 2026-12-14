@@ -106,6 +106,8 @@ hard limit.
 | Pinch, hold for 0.7 seconds, then move your hand | Drag (open to drop) |
 | Fist with the thumb straight up, for half a second | Page Up |
 | Fist with the thumb straight down, for half a second | Page Down |
+| Fist with the thumb pointing out to your left, for half a second | Back (Alt+Left) |
+| Fist with the thumb pointing out to your right, for half a second | Forward (Alt+Right) |
 | Pinky up, then open palm, then lean your hand | Zoom (see below) |
 
 ### Pointer and clicks: thumb and index finger
@@ -122,7 +124,7 @@ Holding a pinch without moving, then opening it, does nothing.
 If hand tracking is lost or you pause during a drag, the item is dropped
 where the pointer is.
 
-### Scroll, right click, pause and page keys
+### Scroll, right click, pause, page keys, back and forward
 
 | Scroll | Right click | Pause or resume | Page Up | Page Down |
 |:-:|:-:|:-:|:-:|:-:|
@@ -133,6 +135,24 @@ where the pointer is.
 - **Page Up and Page Down** are key presses, so they go to the window that has focus
   (click it first), not to the window under the pointer like scrolling. Hold the
   thumb pose once per press: lower your hand and do it again for another page.
+
+| Back | Forward |
+|:-:|:-:|
+| <img src="docs/images/back.svg" width="140" alt="Fist with the thumb pointing out to the left"> | <img src="docs/images/forward.svg" width="140" alt="Fist with the thumb pointing out to the right"> |
+| Fist, thumb out to **your left**, for half a second. | Fist, thumb out to **your right**, for half a second. |
+
+- **Back and Forward** send Alt+Left and Alt+Right, which browsers and many other
+  apps use. Like the page keys, they go to the window that has focus (click it
+  first), they fire once per hold, and the pointer stays still while you hold the
+  pose. Page Up and Page Down need the thumb straight up or down. A thumb that points
+  more sideways than up is Back or Forward.
+- In testing, both directions worked with either hand. Right-handed users found the
+  right hand more comfortable. With the palm facing the screen, your right thumb
+  points to your left most easily: to point it to your right, turn your hand so the
+  back of it faces the screen, or use your other hand.
+- To turn Back and Forward off:
+
+      sed -i 's/^NAV = True/NAV = False/' finger_mouse.py
 
 ### Zoom: pinky, open palm, lean
 
@@ -161,8 +181,8 @@ message at every step, so you always know where you are.
    palm is gone for 2.5 seconds, your hand leaves the camera for 2.5 seconds, or you
    do not lean for 10 seconds. The message says which one happened.
 
-For half a second after zoom ends the pointer stays still and Page Up and Page Down
-are ignored, so closing your fist does not trigger them. To turn zoom off completely:
+For half a second after zoom ends the pointer stays still and the thumb gestures
+(Page Up, Page Down, Back and Forward) are ignored, so closing your fist does not trigger them. To turn zoom off completely:
 
     sed -i 's/^ZOOM = True/ZOOM = False/' finger_mouse.py
 
@@ -193,6 +213,8 @@ Change one value at a time, then run the app again. For example, to slow the dra
 | Zoom happens by accident when the hand sways | Raise `ZOOM_TILT` or `ZOOM_SETTLE` |
 | One lean zooms too little | Raise `ZOOM_STEPS` (mouse wheel clicks per lean) |
 | Page Up or Down fires by accident | Raise `PAGE_HOLD` or `THUMB_RISE` |
+| Back or Forward fires by accident | Raise `NAV_HOLD` or `THUMB_SIDE`, or set `NAV = False` |
+| Back or Forward is not noticed | Lower `THUMB_SIDE` (try 0.6), and point the thumb straight out sideways |
 | Thumbs up or down is not noticed | Lower `THUMB_RISE`, and fold all four fingers firmly |
 | Drag starts by accident | Raise `DRAG_START` |
 | Drag is too fast | Lower `DRAG_SPEED` |

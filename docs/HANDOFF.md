@@ -28,6 +28,7 @@ Reported by the user at each step (printed when the app quits). CPU is the share
 | Plus start and stop launcher: terminal, menu entry, shortcut (three runs, reported 2026-12-11) | 3.3%, 5.5%, 5.5% | 201, 205, 205 MB |
 | Plus tilt zoom (reported 2026-12-13) | 5.2% | 206 MB |
 | Plus tucked-thumb fix (reported 2026-12-13) | 5.2% | 206 MB |
+| Plus back and forward (reported 2026-12-14) | 5.2% | 206 MB |
 
 With right-click and drag, 5.9% and 204 MB is in line with the earlier versions (one run, so small differences mean little). Page Up and Page Down gave 5.6% and 235 MB. The CPU is fine. The RAM is 31 MB above the row before, but this feature adds almost no memory, so it is probably run-to-run variation. Watch the RAM in later rows. The launcher does not change the app. Its three runs gave 3.3% to 5.5% CPU and 201 to 205 MB, so the RAM is back near the usual 204 MB, which fits the 235 MB being run-to-run variation. The CPU spread most likely reflects how much each run was used. Tilt zoom gave 5.2% and 206 MB, in the same range, which makes the 235 MB look like a one-off. Keep new features near these numbers. Detection was only 1% in a dim room and became reliable with better light, so lighting matters more than any setting.
 
@@ -43,7 +44,8 @@ With right-click and drag, 5.9% and 204 MB is in line with the earlier versions 
 | Start and stop launcher `tools/toggle.sh` | Added 2026-12-11. The user tried it on Debian 13 with Xfce 4.20.1: `sh tools/toggle.sh`, the menu entry (Applications, Accessories) and a keyboard shortcut (Ctrl+Alt+Shift+M) all worked, with a popup on start and stop. The README has step by step Xfce instructions, including how to find the full path with `pwd`. Other desktops are untested |
 | Tilt zoom: pinky up, open palm, lean | Added 2026-12-13. **The first design, an L of thumb and index spread apart, was tried on 2026-12-11 and rejected:** unreliable, the fingers hurt after a few zooms, and tucking the thumb in zoomed out. The user then designed this one. They tried it and said it worked great, after `ZOOM_GRACE` went from 1.0 to 2.5 seconds (one second was too short to open the palm, so zoom turned on and straight off). Fake-camera tests and a real X test of Ctrl plus wheel. The user finds it easy to confuse at first and expects to get used to it. It was merged on 2026-12-13 (pull request 7). The user reported 5.2% CPU and 206 MB peak RAM for it |
 | Tucked thumb with the pinky pose (fix) | Added 2026-12-13. The user found that raising the pinky with the thumb tucked in gave a drag instead of zoom, because the thumb touched the folded index finger and started a pinch first. Fixed as described under How the app works. The user tried it and said it worked well, 5.2% CPU and 206 MB. The README no longer says to keep the thumb out, and the `zoom-1-thumb-tucked` picture now shows it as fine |
-| Gesture pictures in the README | Added 2026-12-13: 15 original SVG drawings in `docs/images`, made by `tools/gesture_images.py` (standard library only). The user asked for pictures so people who read words poorly can follow, and will say if a picture is wrong. Internet images were not used: licences, and the sandbox cannot download them. `tests/test_docs.py` keeps the files, the generator and the README in sync. The user looked at them on 2026-12-13 and said they are overall correct |
+| Back and forward (thumb sideways) | Added 2026-12-14. The user tried it and said everything worked as intended: both directions worked with either hand, right-handed people found the right hand more comfortable, no accidental back or forward in normal use, no values changed. 5.2% CPU and 206 MB. Covered by fake-camera tests and a real X test that Alt is held while the arrow is pressed and is released. Two new pictures |
+| Gesture pictures in the README | Added 2026-12-13, now 17 drawings: original SVG drawings in `docs/images`, made by `tools/gesture_images.py` (standard library only). The user asked for pictures so people who read words poorly can follow, and will say if a picture is wrong. Internet images were not used: licences, and the sandbox cannot download them. `tests/test_docs.py` keeps the files, the generator and the README in sync. The user looked at them on 2026-12-13 and said they are overall correct |
 
 On 2026-12-08 CI had passed for that commit on `main`, and the Monday run on 2026-12-07 (which also tries the newest MediaPipe) had passed too. Both were read from the GitHub Actions page.
 
@@ -65,7 +67,8 @@ On 2026-12-08 CI had passed for that commit on `main`, and the Monday run on 202
 - **Page keys:** a fist (all four fingers folded) with the thumb tip at least `THUMB_RISE` palm lengths above (Page Up) or below (Page Down) the index knuckle, held `PAGE_HOLD`. It fires once per hold. The key goes to the focused window, not the window under the pointer, unlike scrolling.
 - **Tilt zoom** (`Zoom` class): pinky only (little finger straight, index, middle and ring folded, thumb ignored) held `ZOOM_HOLD` arms it. An open palm within `ZOOM_GRACE` turns it on. The hand's lean is the angle of the wrist to middle-knuckle line, positive towards the user's right (the camera image is not mirrored, so the sign is flipped). From neutral (within `ZOOM_NEUTRAL` degrees of upright, for `ZOOM_SETTLE`), a lean past `ZOOM_TILT` sends `ZOOM_STEPS` wheel clicks with Ctrl held (button 4 = zoom in, 5 = out) and Ctrl is always released. It then waits for neutral again. A fist stops it; so do the palm missing for `ZOOM_GRACE`, the hand lost for `ZOOM_GRACE`, or `ZOOM_IDLE` seconds with no lean. Each stop prints its reason. For `ZOOM_COOLDOWN` after it ends the pointer stays still and page keys are ignored. While zoom is starting or on, the open palm does not pause.
 - **Tucked thumb:** with the thumb tucked in, its tip can rest on the folded index fingertip and start a pinch before the pinky pose is seen. Zoom therefore keeps watching during a pinch (not during a drag in progress). A pinch that is already running is left alone until the pinky pose has been held `ZOOM_HOLD`, when zoom starts and cancels it with no click, and a long pinch cannot become a drag while the pinky pose shows. Trade-off: a pinch held longer than `ZOOM_HOLD` with only the little finger out also starts zoom. Quick clicks are unchanged.
-- Order of checks each frame: no hand, zoom, pause, page keys, right-click pose, scroll pose, pinch (click or drag), then pointer movement. Earlier checks block later ones.
+- **Back and forward** (`thumb_nav`): a fist with the thumb tip at least `THUMB_SIDE` palm lengths sideways from the index knuckle, held `NAV_HOLD`. Thumb to the user's left sends Alt+Left, to the right Alt+Right. The side is positive towards the user's right, and the camera image is not mirrored, so the sign is flipped, as for the zoom lean. Alt is always released. It fires once per hold, goes to the focused window, keeps the pointer still, and is ignored for `ZOOM_COOLDOWN` after zoom ends. When the thumb is diagonal, the axis with the larger offset decides: `thumb_page` returns 0 if the thumb points more sideways than up or down, and `thumb_nav` returns 0 if it points more up or down than sideways. `NAV = False` turns it off. An open palm, pointing or scroll with the thumb far out never counts, because a fist is required.
+- Order of checks each frame: no hand, zoom, pause, page keys, back and forward, right-click pose, scroll pose, pinch (click or drag), then pointer movement. Earlier checks block later ones.
 - Quitting with Ctrl+C, terminal close (`SIGHUP`) or `SIGTERM` runs the cleanup and prints the summary.
 
 ## Settings the user chose
@@ -78,6 +81,8 @@ On 2026-12-08 CI had passed for that commit on `main`, and the Monday run on 202
 | `DRAG_SPEED` | 0.65 | Lowered from 0.75 to 0.7, then to 0.65, by the user. Lower = slower drag |
 | `PAGE_HOLD` | 0.5 | The user tried it and it works great |
 | `THUMB_RISE` | 0.5 | The user tried it and it works great. Lower = easier to trigger |
+| `NAV` | True | `False` turns back and forward off |
+| `NAV_HOLD` 0.5, `THUMB_SIDE` 0.8 | as shown | The user tried them and changed nothing. Lower `THUMB_SIDE` = easier to trigger |
 | `ZOOM` | True | `False` turns tilt zoom off |
 | `ZOOM_GRACE` | 2.5 | The user raised it from 1.0 and it then worked. It is both the time to open the palm after the pinky and how long a missing palm or hand is forgiven |
 | `ZOOM_HOLD` 0.5, `ZOOM_TILT` 20, `ZOOM_NEUTRAL` 10, `ZOOM_SETTLE` 0.2, `ZOOM_STEPS` 1, `ZOOM_IDLE` 10, `ZOOM_COOLDOWN` 0.5, `ZOOM_FAR` 60 | as shown | Used by the user while it worked great. Not tuned further |
@@ -110,13 +115,12 @@ Not started. These were the assistant's ideas, not requests. Ask before building
 
 - Lower the camera frame rate or format and make idle cheaper, measured before and after (idle and paused runs were barely cheaper than active ones).
 - Print gesture counts when the app quits, to show accidental triggers.
-- Back and forward from a sideways thumb.
 - Triple click to select a line.
 - A `tools/calibrate.py` that sets `LEFT`, `RIGHT`, `TOP`, `BOTTOM` from a sweep of the hand.
 - A warning when the room is too dark.
 - A tool that prints live finger measurements, if a gesture is hard to recognise on the user's hand.
 
-Done from this list: ~~make the pinky pose ignore a tucked thumb~~ (2026-12-13).
+Done from this list: ~~make the pinky pose ignore a tucked thumb~~ (2026-12-13), ~~back and forward from a sideways thumb~~ (2026-12-14).
 
 Not wanted: a close-window gesture (it can lose work), dwell click, any on-screen window.
 

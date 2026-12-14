@@ -566,3 +566,123 @@ def test_a_drag_in_progress_is_not_cut_off_by_the_pinky_pose(monkeypatch, capsys
     assert left_button(events) == [LEFT_DOWN, LEFT_UP]  # one drag, dropped at the end
     assert not [line for line in capsys.readouterr().out.splitlines()
                 if line.startswith("Zoom")]
+
+
+ALT, LEFT_KEY, RIGHT_KEY = (XK.string_to_keysym(name) for name in ("Alt_L", "Left", "Right"))
+
+
+def alt_keys(key):
+    return [(X.KeyPress, ALT), (X.KeyPress, key), (X.KeyRelease, key),
+            (X.KeyRelease, ALT)]
+
+
+BACK_KEYS, FORWARD_KEYS = alt_keys(LEFT_KEY), alt_keys(RIGHT_KEY)
+
+
+def nav_events(events):
+    return [e for e in buttons(events) if e[1] in (ALT, LEFT_KEY, RIGHT_KEY)]
+
+
+@pytest.mark.parametrize("hand, seconds, expected", [
+    (hands.THUMB_LEFT, fm.NAV_HOLD + 0.4, BACK_KEYS),
+    (hands.THUMB_RIGHT, fm.NAV_HOLD + 0.4, FORWARD_KEYS),
+    (hands.THUMB_LEFT, fm.NAV_HOLD * 5, BACK_KEYS),
+    (hands.THUMB_RIGHT, fm.NAV_HOLD * 5, FORWARD_KEYS),
+    (hands.THUMB_LEFT, fm.NAV_HOLD / 2, []),
+    (hands.THUMB_RIGHT, fm.NAV_HOLD / 2, []),
+], ids=["back", "forward", "back-held-long", "forward-held-long", "back-too-short",
+        "forward-too-short"])
+def test_thumb_sideways_sends_one_back_or_forward_per_hold(
+        monkeypatch, hand, seconds, expected):
+    events = run_app(monkeypatch, [READY, (seconds, hand), READY])
+    assert nav_events(events) == expected
+
+
+def test_back_can_repeat_after_the_pose_ends(monkeypatch):
+    hold = (fm.NAV_HOLD + 0.4, hands.THUMB_LEFT)
+    events = run_app(monkeypatch, [READY, hold, READY, hold, READY])
+    assert nav_events(events) == BACK_KEYS * 2
+
+
+def test_switching_between_back_and_forward_needs_a_full_hold(monkeypatch):
+    short = fm.NAV_HOLD * 0.6
+    script = [READY, (short, hands.THUMB_LEFT), (short, hands.THUMB_RIGHT),
+              (short, hands.THUMB_LEFT), READY]
+    assert nav_events(run_app(monkeypatch, script)) == []
+
+
+def test_losing_the_hand_restarts_the_back_hold(monkeypatch):
+    short = fm.NAV_HOLD * 0.6
+    script = [READY, (short, hands.THUMB_LEFT), (0.5, None),
+              (short, hands.THUMB_LEFT), READY]
+    assert nav_events(run_app(monkeypatch, script)) == []
+
+
+def test_pausing_restarts_the_back_hold(monkeypatch):
+    short = fm.NAV_HOLD * 0.6
+    script = [READY, (short, hands.THUMB_LEFT), HOLD_PALM, READY, HOLD_PALM,
+              (short, hands.THUMB_LEFT), READY]
+    assert nav_events(run_app(monkeypatch, script)) == []
+
+
+def test_a_page_pose_restarts_the_back_hold(monkeypatch):
+    short = fm.NAV_HOLD * 0.6
+    script = [READY, (short, hands.THUMB_LEFT), (0.4, hands.THUMBS_UP),
+              (short, hands.THUMB_LEFT), READY]
+    assert nav_events(run_app(monkeypatch, script)) == []
+
+
+def test_a_thumb_pointing_up_still_pages_and_never_goes_back(monkeypatch):
+    events = run_app(monkeypatch, [READY, (fm.PAGE_HOLD + 0.4, hands.THUMBS_UP), READY])
+    assert nav_events(events) == []
+    assert [e for e in buttons(events) if e[1] == PAGE_UP] == PAGE_UP_KEY
+
+
+def test_back_and_forward_do_nothing_while_paused(monkeypatch):
+    events = run_app(monkeypatch, [
+        READY, HOLD_PALM, (fm.NAV_HOLD + 0.4, hands.THUMB_LEFT)])
+    assert nav_events(events) == []
+
+
+def test_it_is_off_when_the_setting_is_off(monkeypatch):
+    monkeypatch.setattr(fm, "NAV", False)
+    events = run_app(monkeypatch, [READY, (fm.NAV_HOLD + 0.4, hands.THUMB_LEFT)])
+    assert nav_events(events) == []
+
+
+def test_pointer_stays_still_for_back_and_just_after(monkeypatch):
+    sideways = hands.thumb_to(-1.2)
+    moved_fist = [type(p)(x=p.x + 0.1, y=p.y) for p in sideways]
+    events = run_app(monkeypatch, [READY, (0.2, moved_fist),
+                                   (0.2, hands.make_hand(dx=0.1))])
+    assert len(set(positions(events))) == 1
+    assert nav_events(events) == []
+
+
+def test_back_from_the_start_does_not_move_the_pointer(monkeypatch):
+    events = run_app(monkeypatch, [(fm.NAV_HOLD + 0.4, hands.THUMB_LEFT)])
+    assert positions(events) == []
+    assert nav_events(events) == BACK_KEYS
+
+
+def test_closing_the_fist_after_zoom_does_not_go_back(monkeypatch):
+    script = [*STARTED, (fm.NAV_HOLD + 0.2, hands.THUMB_LEFT)]
+    assert nav_events(run_app(monkeypatch, script)) == []
+
+
+def test_back_works_long_after_zoom(monkeypatch):
+    script = [*STARTED, (0.3, hands.FIST), (fm.ZOOM_COOLDOWN + 0.5, hands.POINTING),
+              (fm.NAV_HOLD + 0.4, hands.THUMB_LEFT)]
+    assert nav_events(run_app(monkeypatch, script)) == BACK_KEYS
+
+
+def test_a_pinch_is_not_back(monkeypatch):
+    events = run_app(monkeypatch, [READY, QUICK, (0.3, hands.POINTING)])
+    assert nav_events(events) == []
+
+
+def test_an_open_palm_with_the_thumb_wide_pauses_and_never_goes_back(monkeypatch):
+    wide = hands.make_hand(up=("index", "middle", "ring", "little"),
+                           thumb=(0.64, 0.60))  # thumb far out to the user's left
+    events = run_app(monkeypatch, [READY, (fm.PAUSE_HOLD + 1.0, wide), READY])
+    assert nav_events(events) == []
