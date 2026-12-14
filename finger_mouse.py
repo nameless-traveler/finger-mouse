@@ -419,7 +419,8 @@ def main():
                 ratio = pinch_ratio(hand, frame.shape[1], frame.shape[0])
                 palm = ratio > RELEASE and open_palm(
                     hand, frame.shape[1], frame.shape[0])
-                if ZOOM and not paused and pinch.since is None:
+                pinky = False  # the pinky-only pose, which never counts as a pinch
+                if ZOOM and not paused and not drag.active:
                     w, h = frame.shape[1], frame.shape[0]
                     before = zoom.state
                     pinky = pinky_only(hand, w, h)
@@ -432,7 +433,10 @@ def main():
                             notify("Zoom on: tilt right = zoom in, left = zoom out")
                         else:
                             zoom_note(before, zoom.reason)
-                    if pinky or zoom.busy:  # zoom poses: keep the pointer still
+                    # A tucked thumb can touch the folded index finger. A pinch that is
+                    # already running is left alone until the pinky pose has been held
+                    # long enough to start zoom, which then cancels it.
+                    if zoom.busy or (pinky and pinch.since is None):
                         drop()
                         right.reset()
                         page_up.reset()
@@ -509,7 +513,7 @@ def main():
                     if drag.active:
                         hold_until = now + DOUBLE_HOLD
                     drop()
-                if (pinch.since is not None and position is not None
+                if (pinch.since is not None and position is not None and not pinky
                         and now - pinch.since > MAX_PINCH_TIME):  # long pinch
                     target = drag.update(hand_point(hand, size), position, size)
                     if target is not None:

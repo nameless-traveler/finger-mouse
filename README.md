@@ -140,15 +140,15 @@ Zoom sends Ctrl plus the mouse wheel to the window under the pointer, so it work
 browsers and other apps that zoom that way, not in every app. The app prints a
 message at every step, so you always know where you are.
 
-| 1. Pinky up | Not like this | 2. Open palm | 3. Lean right | 3. Lean left | 4. Fist |
+| 1. Pinky up | 1. Or thumb tucked | 2. Open palm | 3. Lean right | 3. Lean left | 4. Fist |
 |:-:|:-:|:-:|:-:|:-:|:-:|
-| <img src="docs/images/zoom-1-pinky.svg" width="125" alt="Only the little finger up, thumb out"> | <img src="docs/images/zoom-1-thumb-tucked.svg" width="125" alt="Little finger up but thumb tucked in"> | <img src="docs/images/zoom-2-open-palm.svg" width="125" alt="Open palm, upright"> | <img src="docs/images/zoom-3-tilt-in.svg" width="125" alt="Open palm leaning right"> | <img src="docs/images/zoom-3-tilt-out.svg" width="125" alt="Open palm leaning left"> | <img src="docs/images/zoom-4-fist.svg" width="125" alt="Fist"> |
+| <img src="docs/images/zoom-1-pinky.svg" width="125" alt="Only the little finger up, thumb out"> | <img src="docs/images/zoom-1-thumb-tucked.svg" width="125" alt="Only the little finger up, thumb tucked in"> | <img src="docs/images/zoom-2-open-palm.svg" width="125" alt="Open palm, upright"> | <img src="docs/images/zoom-3-tilt-in.svg" width="125" alt="Open palm leaning right"> | <img src="docs/images/zoom-3-tilt-out.svg" width="125" alt="Open palm leaning left"> | <img src="docs/images/zoom-4-fist.svg" width="125" alt="Fist"> |
 
 1. **Pinky up.** Raise only the little finger, straight up, and curl the index,
-   middle and ring fingers in. **Keep your thumb out, not tucked in.** A tucked thumb
-   touches the folded index finger, and the app can read that as a pinch, so you get
-   a click or a drag instead of zoom. Hold for half a second. You see "Zoom: pinky
-   seen, now open your palm".
+   middle and ring fingers in. Your thumb can be out or tucked in. Hold for half a
+   second. You see "Zoom: pinky seen, now open your palm". If your thumb touches the
+   folded index finger the app may start a pinch first, but holding the pinky pose
+   cancels it with no click and starts zoom.
 2. **Open palm.** Within 2.5 seconds, open your hand fully, fingers up and spread,
    palm to the screen. You see "Zoom on". Upright, with the fingers pointing straight
    up, is neutral. An open palm is also the pause gesture, but after step 1 the app

@@ -518,3 +518,51 @@ def test_every_zoom_step_is_announced(monkeypatch, capsys):
 def test_zoom_says_why_it_ended(monkeypatch, capsys, script, expected):
     run_app(monkeypatch, script)
     assert expected in messages(capsys)
+
+
+TUCKED_ARM = (fm.ZOOM_HOLD + 0.3, hands.PINKY_TUCKED)
+FIRST_TOUCH = (0.3, hands.TOUCH_FIST)  # the thumb lands before the pinky is up
+
+
+def left_button(events):
+    return [event for event in buttons(events) if event[1] == 1]
+
+
+def test_pinky_with_a_tucked_thumb_still_starts_zoom(monkeypatch):
+    script = [READY, FIRST_TOUCH, TUCKED_ARM, NEUTRAL, RIGHT]
+    events = run_app(monkeypatch, script)
+    assert zoom_events(events) == zoom_keys(4)  # and no click or drag in between
+
+
+def test_pinky_with_a_tucked_thumb_never_drags(monkeypatch):
+    long_touch = (fm.MAX_PINCH_TIME + 0.3, hands.TOUCH_FIST)
+    moved = (0.4, hands.make_hand(up=("little",), thumb=(0.46, 0.62), dx=0.1))
+    events = run_app(monkeypatch, [READY, long_touch, moved])
+    assert left_button(events) == []
+
+
+def test_zoom_starting_cancels_the_pinch_without_a_click(monkeypatch):
+    events = run_app(monkeypatch, [READY, FIRST_TOUCH, TUCKED_ARM, READY])
+    assert left_button(events) == []
+
+
+def test_a_quick_pinch_that_passes_through_that_shape_still_clicks(monkeypatch):
+    # The pinky pose is held for less than ZOOM_HOLD, so this is an ordinary click
+    brief = (fm.ZOOM_HOLD / 4, hands.PINKY_TUCKED)
+    events = run_app(monkeypatch, [READY, (0.15, hands.TOUCH_FIST), brief, READY])
+    assert left_button(events) == [LEFT_DOWN, LEFT_UP]
+
+
+def test_the_pinky_pose_straight_from_pointing_is_not_a_pinch(monkeypatch):
+    events = run_app(monkeypatch, [READY, (0.4, hands.PINKY_TUCKED), READY])
+    assert left_button(events) == []
+
+
+def test_a_drag_in_progress_is_not_cut_off_by_the_pinky_pose(monkeypatch, capsys):
+    dragging = hands.make_hand(up=("little",), thumb=(0.46, 0.62), dx=0.1)
+    hold = (fm.ZOOM_HOLD + 0.8, dragging)
+    opened = (0.8, hands.make_hand(dx=0.1))
+    events = run_app(monkeypatch, [READY, LONG_PINCH, PINCH_AND_MOVE, hold, opened])
+    assert left_button(events) == [LEFT_DOWN, LEFT_UP]  # one drag, dropped at the end
+    assert not [line for line in capsys.readouterr().out.splitlines()
+                if line.startswith("Zoom")]

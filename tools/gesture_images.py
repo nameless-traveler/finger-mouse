@@ -205,11 +205,11 @@ GESTURES = {
         "Page Down", ["Fist with the thumb straight down.", "Hold for 0.5 s."],
         hand(up=(), thumb="up"), arrow(206, 168, 206, 228), flip=True),
     "zoom-1-pinky": lambda: card(
-        "Zoom 1: pinky up", ["Only the little finger up.", "Keep the thumb out, not tucked."],
+        "Zoom 1: pinky up", ["Only the little finger up.", "The thumb can be out or tucked."],
         hand(up=("little",), thumb="out"), mark(True)),
     "zoom-1-thumb-tucked": lambda: card(
-        "Not like this", ["A tucked thumb can read as a", "pinch, which clicks or drags."],
-        hand(up=("little",), thumb="tucked"), mark(False)),
+        "Zoom 1: thumb tucked", ["The thumb can also be tucked in.", "Both ways start zoom."],
+        hand(up=("little",), thumb="tucked"), mark(True)),
     "zoom-2-open-palm": lambda: card(
         "Zoom 2: open palm", ["Open the hand within 2.5 s.", "Upright is neutral."],
         hand(up=FOUR, thumb="out"), upright_line() + label(200, 80, "2.5 s", NOTE, 16)),
