@@ -1,4 +1,4 @@
-"""Finger mouse: pointer, clicks, drag, scroll, page keys, zoom, pause. Ctrl+C quits."""
+"""Finger mouse: pointer, clicks, drag, scroll, page keys, back, zoom, pause. Ctrl+C quits."""
 import math
 import shutil
 import signal
@@ -161,15 +161,53 @@ PAGE_HOLD = 0.5  # seconds to hold a thumbs up or down to send Page Up or Page D
 THUMB_RISE = 0.5  # thumb tip above or below the index knuckle, in palm lengths
 
 
-def thumb_page(hand, width, height):
-    """Fist with the thumb up (1) or down (-1), or 0 for anything else."""
-    reaches = (finger_reach(hand, width, height, tip) for tip in (8, 12, 16, 20))
-    if any(reach >= FOLDED for reach in reaches):
-        return 0
+NAV = True  # False turns back and forward off
+NAV_HOLD = 0.5  # seconds to hold a fist with the thumb sideways for back or forward
+THUMB_SIDE = 0.8  # thumb tip sideways from the index knuckle, in palm lengths
+
+
+def thumb_offsets(hand, width, height):
+    """Where the thumb tip is from the index knuckle, in palm lengths: (rise, side).
+
+    Rise is positive upwards. Side is positive towards your right: the camera sees
+    you from the front, so your right is the left of the picture.
+    """
     palm = max(math.hypot((hand[0].x - hand[9].x) * width,
                           (hand[0].y - hand[9].y) * height), 1e-6)
     rise = (hand[5].y - hand[4].y) * height / palm  # image y grows downwards
+    side = (hand[5].x - hand[4].x) * width / palm
+    return rise, side
+
+
+def thumb_page(hand, width, height):
+    """Fist with the thumb up (1) or down (-1), or 0 for anything else."""
+    if not is_fist(hand, width, height):
+        return 0
+    rise, side = thumb_offsets(hand, width, height)
+    if abs(side) > abs(rise):  # pointing sideways, which is back or forward
+        return 0
     return 1 if rise > THUMB_RISE else -1 if rise < -THUMB_RISE else 0
+
+
+def thumb_nav(hand, width, height):
+    """Fist with the thumb out to your left (-1, back) or right (1, forward), else 0."""
+    if not is_fist(hand, width, height):
+        return 0
+    rise, side = thumb_offsets(hand, width, height)
+    if abs(rise) >= abs(side):  # pointing up or down, which is a page key
+        return 0
+    return 1 if side > THUMB_SIDE else -1 if side < -THUMB_SIDE else 0
+
+
+def press_with_alt(screen, alt, key):
+    """Alt plus a key, such as Alt+Left for back. Alt is always let go."""
+    xtest.fake_input(screen, X.KeyPress, alt)
+    try:
+        xtest.fake_input(screen, X.KeyPress, key)
+        xtest.fake_input(screen, X.KeyRelease, key)
+    finally:
+        xtest.fake_input(screen, X.KeyRelease, alt)
+        screen.sync()
 
 
 ZOOM = True  # False turns tilt zoom off
@@ -361,6 +399,10 @@ def main():
     right = HoldToggle(RIGHT_HOLD)
     drag = Drag()
     page_up, page_down = HoldToggle(PAGE_HOLD), HoldToggle(PAGE_HOLD)
+    back, forward = HoldToggle(NAV_HOLD), HoldToggle(NAV_HOLD)
+    alt = screen.keysym_to_keycode(XK.string_to_keysym("Alt_L"))
+    nav_keys = {-1: screen.keysym_to_keycode(XK.string_to_keysym("Left")),
+                1: screen.keysym_to_keycode(XK.string_to_keysym("Right"))}
     zoom = Zoom()
     ctrl = screen.keysym_to_keycode(XK.string_to_keysym("Control_L"))
 
@@ -406,6 +448,8 @@ def main():
                         right.reset()
                         page_up.reset()
                         page_down.reset()
+                        back.reset()
+                        forward.reset()
                         position = None
                         pinch.reset()
                         scroll.reset()
@@ -441,6 +485,8 @@ def main():
                         right.reset()
                         page_up.reset()
                         page_down.reset()
+                        back.reset()
+                        forward.reset()
                         toggle.reset()
                         pinch.reset()
                         scroll.reset()
@@ -460,6 +506,8 @@ def main():
                     right.reset()
                     page_up.reset()
                     page_down.reset()
+                    back.reset()
+                    forward.reset()
                     pinch.reset()
                     scroll.reset()
                     hold_until = now + 0.3
@@ -472,6 +520,8 @@ def main():
                     pinch.reset()
                     scroll.reset()
                     right.reset()
+                    back.reset()
+                    forward.reset()
                     hold_until = now + 0.3
                     if fire_up or fire_down:
                         key = page_keys[1 if fire_up else -1]
@@ -479,6 +529,19 @@ def main():
                         xtest.fake_input(screen, X.KeyRelease, key)
                         screen.sync()
                         print("Page up" if fire_up else "Page down")
+                    continue
+                nav = NAV and pinch.since is None and not zoom.cooling(now) and thumb_nav(
+                    hand, frame.shape[1], frame.shape[0])
+                fire_back = back.update(nav == -1, now)
+                fire_forward = forward.update(nav == 1, now)
+                if nav:  # thumb sideways: keep the pointer still
+                    pinch.reset()
+                    scroll.reset()
+                    right.reset()
+                    hold_until = now + 0.3
+                    if fire_back or fire_forward:
+                        press_with_alt(screen, alt, nav_keys[-1 if fire_back else 1])
+                        print("Back" if fire_back else "Forward")
                     continue
                 three = pinch.since is None and three_fingers(
                     hand, frame.shape[1], frame.shape[0])

@@ -314,3 +314,60 @@ def test_zoom_wheel_always_lets_go_of_ctrl(monkeypatch):
     with pytest.raises(RuntimeError):
         fm.zoom_wheel(screen, 37, 2)
     assert sent[-1] == (fm.X.KeyRelease, 37)
+
+
+@pytest.mark.parametrize("hand, expected", [
+    (hands.THUMB_LEFT, -1),
+    (hands.THUMB_RIGHT, 1),
+    (hands.mirrored(hands.THUMB_LEFT), 1),  # the same shape on the other side
+    (hands.thumb_to(1.2, rise=0.3), 1),  # a slightly raised thumb is still sideways
+    (hands.thumb_to(-1.2, rise=-0.3), -1),
+    (hands.thumb_to(fm.THUMB_SIDE / 2), 0),  # thumb only a little out
+    (hands.thumb_to(-fm.THUMB_SIDE / 2), 0),
+    (hands.FIST, 0),  # the usual loose fist
+    (hands.make_hand(up=(), thumb_out=False), 0),
+    (hands.THUMBS_UP, 0),
+    (hands.THUMBS_DOWN, 0),
+    (hands.thumb_to(1.0, rise=1.4), 0),  # up and out, but mostly up
+    (hands.POINTING, 0),
+    (hands.OPEN_PALM, 0),
+    (hands.PINKY_ONLY, 0),
+    (hands.make_hand(up=("index", "middle", "ring", "little"), thumb=(0.28, 0.60)), 0),  # open palm, thumb wide
+    (hands.make_hand(thumb=(0.28, 0.60)), 0),  # pointing, thumb wide
+    (hands.make_hand(up=("index", "middle"), thumb=(0.64, 0.60)), 0),  # scroll pose
+], ids=["left", "right", "other-hand", "right-raised", "left-lowered", "a-little-right",
+        "a-little-left", "loose-fist", "thumb-tucked", "thumbs-up", "thumbs-down",
+        "mostly-up", "pointing", "palm", "pinky", "palm-thumb-wide", "pointing-thumb-wide",
+        "scroll-thumb-wide"])
+def test_thumb_nav_pose(hand, expected):
+    assert fm.thumb_nav(hand, *SIZE) == expected
+
+
+@pytest.mark.parametrize("hand, expected", [
+    (hands.thumb_to(1.2, rise=0.7), 0),  # up and out, but mostly out: not a page key
+    (hands.thumb_to(0.4, rise=1.2), 1),
+    (hands.thumb_to(0.4, rise=-1.2), -1),
+], ids=["mostly-out", "up", "down"])
+def test_a_thumb_pointing_sideways_is_not_a_page_key(hand, expected):
+    assert fm.thumb_page(hand, *SIZE) == expected
+
+
+def test_thumb_nav_follows_the_settings(monkeypatch):
+    monkeypatch.setattr(fm, "THUMB_SIDE", 99)
+    assert fm.thumb_nav(hands.THUMB_LEFT, *SIZE) == 0
+    assert fm.thumb_nav(hands.THUMB_RIGHT, *SIZE) == 0
+
+
+def test_press_with_alt_always_lets_go_of_alt(monkeypatch):
+    sent = []
+
+    def fake_input(_screen, kind, detail=0, **_):
+        sent.append((kind, detail))
+        if kind == fm.X.KeyPress and detail == 50:
+            raise RuntimeError("the X server went away")
+
+    monkeypatch.setattr(fm.xtest, "fake_input", fake_input)
+    screen = SimpleNamespace(sync=lambda: None)
+    with pytest.raises(RuntimeError):
+        fm.press_with_alt(screen, 64, 50)
+    assert sent[-1] == (fm.X.KeyRelease, 64)

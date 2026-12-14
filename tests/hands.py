@@ -56,3 +56,13 @@ def mirrored(hand):
 # The thumb tucked in so that its tip rests on the folded index fingertip
 TOUCH_FIST = make_hand(up=(), thumb=(0.46, 0.62))
 PINKY_TUCKED = make_hand(up=("little",), thumb=(0.46, 0.62))
+
+
+def thumb_to(side, rise=0.0):
+    """A fist with the thumb tip `side` palm lengths to the user's right of the index
+    knuckle (negative = left) and `rise` palm lengths above it."""
+    return make_hand(up=(), thumb=(0.46 - side * 0.15, 0.60 - rise * 0.2))
+
+
+THUMB_LEFT = thumb_to(-1.2)  # back
+THUMB_RIGHT = thumb_to(1.2)  # forward
