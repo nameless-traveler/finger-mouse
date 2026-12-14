@@ -52,3 +52,7 @@ def tilted(hand, degrees, size=(640, 480)):
 def mirrored(hand):
     """The same pose on the other hand (left and right swapped)."""
     return [SimpleNamespace(x=1 - point.x, y=point.y) for point in hand]
+
+# The thumb tucked in so that its tip rests on the folded index fingertip
+TOUCH_FIST = make_hand(up=(), thumb=(0.46, 0.62))
+PINKY_TUCKED = make_hand(up=("little",), thumb=(0.46, 0.62))
