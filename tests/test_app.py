@@ -686,3 +686,82 @@ def test_an_open_palm_with_the_thumb_wide_pauses_and_never_goes_back(monkeypatch
                            thumb=(0.64, 0.60))  # thumb far out to the user's left
     events = run_app(monkeypatch, [READY, (fm.PAUSE_HOLD + 1.0, wide), READY])
     assert nav_events(events) == []
+
+
+DRIFT = (0.2, hands.make_hand(dx=0.05))  # the hand shifts a little as the fingers come up
+
+
+def aimed_at(monkeypatch):
+    """Where the pointer sits when the hand has been pointing steadily."""
+    return positions(run_app(monkeypatch, [READY]))[-1]
+
+
+def drifted_pose(up, dx=0.05, **kwargs):
+    return hands.make_hand(up=up, dx=dx, **kwargs)
+
+
+def test_right_click_lands_where_you_aimed_not_where_the_hand_drifted(monkeypatch):
+    aim = aimed_at(monkeypatch)
+    three = (fm.RIGHT_HOLD + 0.4, drifted_pose(("index", "middle", "ring")))
+    events = run_app(monkeypatch, [READY, DRIFT, three])
+    assert positions(events)[-1] == aim
+    assert [e for e in buttons(events) if e[1] == 3] == [(X.ButtonPress, 3),
+                                                         (X.ButtonRelease, 3)]
+
+
+def test_the_pointer_did_follow_the_drift_before_it_went_back(monkeypatch):
+    # Without this, the tests here could pass only because nothing ever moved
+    aim = aimed_at(monkeypatch)
+    three = (0.3, drifted_pose(("index", "middle", "ring")))
+    events = run_app(monkeypatch, [READY, DRIFT, three])
+    assert any(position != aim for position in positions(events))
+
+
+def test_scrolling_starts_where_you_aimed(monkeypatch):
+    aim = aimed_at(monkeypatch)
+    two = (0.5, drifted_pose(("index", "middle"), thumb_out=False))
+    events = run_app(monkeypatch, [READY, DRIFT, two])
+    assert positions(events)[-1] == aim
+
+
+def test_zoom_starts_where_you_aimed(monkeypatch):
+    aim = aimed_at(monkeypatch)
+    pinky = (fm.ZOOM_HOLD + 0.3, drifted_pose(("little",)))
+    events = run_app(monkeypatch, [READY, DRIFT, pinky])
+    assert positions(events)[-1] == aim
+
+
+def test_a_pointer_that_was_already_still_does_not_move_back(monkeypatch):
+    resting = (fm.ROLLBACK + 0.6, hands.POINTING)
+    three = (fm.RIGHT_HOLD + 0.4, hands.make_hand(up=("index", "middle", "ring")))
+    plain = run_app(monkeypatch, [READY, resting])
+    events = run_app(monkeypatch, [READY, resting, three])
+    assert positions(events) == positions(plain)  # no extra movement at all
+
+
+def test_the_pointer_goes_back_only_once_per_move(monkeypatch):
+    aim = aimed_at(monkeypatch)
+    two = (0.4, drifted_pose(("index", "middle"), thumb_out=False))
+    three = (0.4, drifted_pose(("index", "middle", "ring")))
+    events = run_app(monkeypatch, [READY, DRIFT, two, three])
+    assert positions(events)[-1] == aim
+
+
+def test_rollback_can_be_turned_off(monkeypatch):
+    monkeypatch.setattr(fm, "ROLLBACK", 0)
+    aim = aimed_at(monkeypatch)
+    three = (fm.RIGHT_HOLD + 0.4, drifted_pose(("index", "middle", "ring")))
+    events = run_app(monkeypatch, [READY, DRIFT, three])
+    assert positions(events)[-1] != aim
+
+
+def test_a_longer_rollback_goes_back_further(monkeypatch):
+    # The hand keeps moving to the picture's left (the pointer moves left) until the
+    # pose starts. A longer ROLLBACK reaches an earlier position, which is further right.
+    walk = [(0.1, hands.make_hand(dx=0.02 * step)) for step in range(1, 9)]
+    pose = (0.4, drifted_pose(("index", "middle", "ring"), dx=0.16))
+    monkeypatch.setattr(fm, "ROLLBACK", 0.2)
+    short = positions(run_app(monkeypatch, [READY, *walk, pose]))[-1]
+    monkeypatch.setattr(fm, "ROLLBACK", 0.6)
+    long = positions(run_app(monkeypatch, [READY, *walk, pose]))[-1]
+    assert long[0] > short[0]

@@ -141,6 +141,12 @@ where the pointer is.
 | <img src="docs/images/back.svg" width="140" alt="Fist with the thumb pointing out to the left"> | <img src="docs/images/forward.svg" width="140" alt="Fist with the thumb pointing out to the right"> |
 | Fist, thumb out to **your left**, for half a second. | Fist, thumb out to **your right**, for half a second. |
 
+- **Aim first, then raise the fingers.** Making a right-click, scroll or zoom pose
+  shifts your hand a little before the app sees the pose, which could move the
+  pointer off its target. So when one of those poses is recognised, the pointer goes
+  back once to where it was 0.3 seconds earlier and then stays still. If the pointer
+  was already resting, nothing changes. This is `ROLLBACK` in `finger_mouse.py`
+  (`0` turns it off).
 - **Back and Forward** send Alt+Left and Alt+Right, which browsers and many other
   apps use. Like the page keys, they go to the window that has focus (click it
   first), they fire once per hold, and the pointer stays still while you hold the
@@ -215,6 +221,8 @@ Change one value at a time, then run the app again. For example, to slow the dra
 | Page Up or Down fires by accident | Raise `PAGE_HOLD` or `THUMB_RISE` |
 | Back or Forward fires by accident | Raise `NAV_HOLD` or `THUMB_SIDE`, or set `NAV = False` |
 | Back or Forward is not noticed | Lower `THUMB_SIDE` (try 0.6), and point the thumb straight out sideways |
+| Right click, scroll or zoom still starts a little off the target | Raise `ROLLBACK` (try 0.4 or 0.5) |
+| The pointer jumps back when you start a right click, scroll or zoom | Lower `ROLLBACK`, or set it to `0` |
 | Thumbs up or down is not noticed | Lower `THUMB_RISE`, and fold all four fingers firmly |
 | Drag starts by accident | Raise `DRAG_START` |
 | Drag is too fast | Lower `DRAG_SPEED` |

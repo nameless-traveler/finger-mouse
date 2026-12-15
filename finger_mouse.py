@@ -4,6 +4,7 @@ import shutil
 import signal
 import subprocess
 import time
+from collections import deque
 
 import cv2
 import mediapipe as mp
@@ -23,6 +24,7 @@ FAST_DISTANCE = 200  # pixels; bigger moves get less smoothing
 FREEZE, PINCH, RELEASE = 0.55, 0.28, 0.42
 MAX_PINCH_TIME = 0.7  # held longer: no click, move your hand to drag
 DOUBLE_HOLD = 0.5  # keep pointer still after a click, for double-click
+ROLLBACK = 0.3  # seconds: a finger pose puts the pointer back to where it was this long ago
 
 
 def pinch_ratio(hand, width, height):
@@ -405,6 +407,22 @@ def main():
                 1: screen.keysym_to_keycode(XK.string_to_keysym("Right"))}
     zoom = Zoom()
     ctrl = screen.keysym_to_keycode(XK.string_to_keysym("Control_L"))
+    trail = deque()  # (time, x, y) of the pointer while it followed the finger
+
+    def rollback(now):
+        """Making a finger pose shifts the hand a little, and the pointer follows it
+        before the pose is seen. Go back to where the pointer was ROLLBACK ago."""
+        nonlocal position
+        if not trail or position is None or now - trail[-1][0] > ROLLBACK:
+            trail.clear()
+            return
+        earlier = [point for point in trail if point[0] <= now - ROLLBACK]
+        _, x, y = earlier[-1] if earlier else trail[0]
+        trail.clear()
+        if (round(x), round(y)) != (round(position[0]), round(position[1])):
+            position = (x, y)
+            xtest.fake_input(screen, X.MotionNotify, x=round(x), y=round(y))
+            screen.sync()
 
     def zoom_note(before, reason):  # tell the user why zoom ended
         if before == "active":
@@ -481,6 +499,7 @@ def main():
                     # already running is left alone until the pinky pose has been held
                     # long enough to start zoom, which then cancels it.
                     if zoom.busy or (pinky and pinch.since is None):
+                        rollback(now)
                         drop()
                         right.reset()
                         page_up.reset()
@@ -547,6 +566,7 @@ def main():
                     hand, frame.shape[1], frame.shape[0])
                 right_click = right.update(three, now)
                 if three:  # right-click pose: keep the pointer still
+                    rollback(now)
                     pinch.reset()
                     scroll.reset()
                     hold_until = now + 0.3
@@ -561,6 +581,7 @@ def main():
                     hand, frame.shape[1], frame.shape[0])
                 steps = scroll.update(posing, hand[9].y, now)
                 if posing:  # scrolling: no pointer movement or clicks
+                    rollback(now)
                     pinch.reset()
                     hold_until = now + 0.3
                     if INVERT_SCROLL:
@@ -605,6 +626,9 @@ def main():
                     xtest.fake_input(screen, X.MotionNotify,
                                      x=round(position[0]), y=round(position[1]))
                     screen.sync()
+                    trail.append((now, position[0], position[1]))
+                    while trail[0][0] < now - 1.0:
+                        trail.popleft()
     except KeyboardInterrupt:
         pass
     finally:
